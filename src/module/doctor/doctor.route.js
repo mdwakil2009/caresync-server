@@ -1,11 +1,24 @@
 
 import express from "express";
 import { verifyToken } from "../../middleware/verifyToken.js";
-import { registerDoctor } from "./doctor.controller.js";
+import { verifyRole } from "../../middleware/verifyRole.js";
+import {
+  approveDoctor,
+  getDoctorApplication,
+  getOwnDoctorProfile,
+  getPendingDoctors,
+  registerDoctor,
+  rejectDoctor,
+} from "./doctor.controller.js";
 
 const router = express.Router();
 
-// Doctor registration route
-router.post("/register", verifyToken, registerDoctor);
+
+router.post("/register", verifyToken, verifyRole("User"), registerDoctor);
+router.get("/profile", verifyToken, verifyRole("Operator"), getOwnDoctorProfile)
+router.get("/pending", verifyToken, verifyRole("Admin"), getPendingDoctors);
+router.get("/:id", verifyToken, verifyRole("Admin"), getDoctorApplication);
+router.patch("/:id/approve", verifyToken, verifyRole("Admin"), approveDoctor);
+router.patch("/:id/reject", verifyToken, verifyRole("Admin"), rejectDoctor);
 
 export default router;

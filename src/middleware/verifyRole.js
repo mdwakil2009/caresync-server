@@ -1,6 +1,8 @@
 
+import { getDB } from "../config/db.js";
+
 export const verifyRole = (...allowedRoles) => {
-  return (req, res, next) => {
+  return async (req, res, next) => {
     if (!req.user) {
       return res.status(401).json({
         success: false,
@@ -8,11 +10,36 @@ export const verifyRole = (...allowedRoles) => {
       });
     }
 
-    if (!allowedRoles.includes(req.user.role)) {
+    const role = req.user.role;
+
+    if (!allowedRoles.includes(role)) {
       return res.status(403).json({
         success: false,
         message: "Forbidden. You do not have permission.",
       });
+    }
+
+    if (role === "Operator") {
+      try {
+        const doctor = await getDB()
+          .collection("doctors")
+          .findOne({ userId: req.user.id });
+
+        if (doctor && doctor.status !== "approved") {
+          return res.status(403).json({
+            success: false,
+            message:
+              "Forbidden. Your doctor application is not approved yet.",
+          });
+        }
+      } catch (error) {
+        console.error("Role verification failed:", error.message);
+
+        return res.status(500).json({
+          success: false,
+          message: "Permission check failed.",
+        });
+      }
     }
 
     next();

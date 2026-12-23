@@ -3,6 +3,7 @@ import express from "express";
 import cors from "cors";
 import { databaseMiddleware } from "./middleware/databaseMiddleware.js";
 import doctorRoutes from "./module/doctor/doctor.route.js";
+import userRoutes from "./module/user/user.route.js";
 
 const app = express();
 
@@ -29,5 +30,8 @@ app.use(databaseMiddleware);
 
 // Doctor Routes
 app.use("/api/doctors", doctorRoutes);
+
+// User Role Management Routes
+app.use("/api/users", userRoutes);
 
 export default app;

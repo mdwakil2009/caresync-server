@@ -1,8 +1,57 @@
 
 import {
   createDoctor,
+  findDoctorById,
   findDoctorByUserId,
+  findDoctorsByStatus,
+  updateDoctorStatus,
 } from "./doctor.model.js";
+import {
+  findUserById,
+  findUsersByIds,
+  promoteUserToOperator,
+  revokeOperatorFromUser,
+  updateUserDoctorStatus,
+} from "../user/user.model.js";
+
+// Case-insensitive so a hand-edited "admin"/"operator" still reports the
+// canonical role name.
+const normalizeRole = (role) => {
+  if (typeof role !== "string") return "User";
+
+  return (
+    ["User", "Operator", "Admin"].find(
+      (allowed) => allowed.toLowerCase() === role.trim().toLowerCase(),
+    ) || "User"
+  );
+};
+
+const toDoctorResponse = (doctor, user) => ({
+  id: String(doctor._id),
+  userId: doctor.userId,
+  user: user
+    ? {
+        id: String(user._id),
+        name: user.name,
+        email: user.email,
+        image: user.image || null,
+        role: normalizeRole(user.role),
+        doctorStatus: user.doctorStatus || null,
+      }
+    : null,
+  degree: doctor.degree,
+  specialization: doctor.specialization,
+  bmdcNumber: doctor.bmdcNumber,
+  experience: doctor.experience,
+  consultationFee: doctor.consultationFee,
+  clinicName: doctor.clinicName,
+  clinicAddress: doctor.clinicAddress,
+  bio: doctor.bio || "",
+  status: doctor.status,
+  isVerified: doctor.isVerified,
+  createdAt: doctor.createdAt,
+  updatedAt: doctor.updatedAt,
+});
 
 export const registerDoctor = async (req, res) => {
   try {
@@ -59,6 +108,10 @@ export const registerDoctor = async (req, res) => {
 
     await createDoctor(doctorData);
 
+    // Marks the Better Auth user as waiting for approval. The role itself is
+    // never changed here: a new doctor always stays "User".
+    await updateUserDoctorStatus(userId, "pending");
+
     return res.status(201).json({
       success: true,
       message: "Doctor application submitted successfully.",
@@ -70,6 +123,224 @@ export const registerDoctor = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Failed to submit doctor application.",
+    });
+  }
+};
+
+// GET /api/doctors/profile (Operator only) - own professional information
+export const getOwnDoctorProfile = async (req, res) => {
+  try {
+    const doctor = await findDoctorByUserId(req.user.id);
+
+    if (!doctor) {
+      return res.status(404).json({
+        success: false,
+        message: "No doctor profile found.",
+      });
+    }
+
+    const user = await findUserById(doctor.userId);
+
+    return res.status(200).json({
+      success: true,
+      doctor: toDoctorResponse(doctor, user),
+    });
+  } catch (error) {
+    console.error("Doctor profile error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to load doctor profile.",
+    });
+  }
+};
+
+// GET /api/doctors/pending (Admin only)
+export const getPendingDoctors = async (req, res) => {
+  try {
+    const doctors = await findDoctorsByStatus("pending");
+
+    const users = await findUsersByIds(
+      doctors.map((doctor) => doctor.userId),
+    );
+
+    const userMap = new Map(
+      users.map((user) => [String(user._id), user]),
+    );
+
+    return res.status(200).json({
+      success: true,
+      count: doctors.length,
+      doctors: doctors.map((doctor) =>
+        toDoctorResponse(doctor, userMap.get(doctor.userId) || null),
+      ),
+    });
+  } catch (error) {
+    console.error("Pending doctors error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to load pending doctor applications.",
+    });
+  }
+};
+
+// GET /api/doctors/:id (Admin only) - full professional information
+export const getDoctorApplication = async (req, res) => {
+  try {
+    const doctor = await findDoctorById(req.params.id);
+
+    if (!doctor) {
+      return res.status(404).json({
+        success: false,
+        message: "Doctor application not found.",
+      });
+    }
+
+    const user = await findUserById(doctor.userId);
+
+    return res.status(200).json({
+      success: true,
+      doctor: toDoctorResponse(doctor, user),
+    });
+  } catch (error) {
+    console.error("Doctor application error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to load doctor application.",
+    });
+  }
+};
+
+// PATCH /api/doctors/:id/approve (Admin only)
+export const approveDoctor = async (req, res) => {
+  try {
+    const doctor = await findDoctorById(req.params.id);
+
+    if (!doctor) {
+      return res.status(404).json({
+        success: false,
+        message: "Doctor application not found.",
+      });
+    }
+
+    if (doctor.status === "approved") {
+      return res.status(409).json({
+        success: false,
+        message: "Doctor application is already approved.",
+      });
+    }
+
+    const user = await findUserById(doctor.userId);
+
+    if (!user) {
+      return res.status(500).json({
+        success: false,
+        message: "Linked user account not found.",
+      });
+    }
+
+    const updatedDoctor = await updateDoctorStatus(
+      String(doctor._id),
+      "approved",
+    );
+
+    const updatedUser = await promoteUserToOperator(doctor.userId);
+
+    if (!updatedDoctor || !updatedUser) {
+      return res.status(500).json({
+        success: false,
+        message: "Failed to approve doctor application.",
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "Doctor application approved.",
+      doctor: toDoctorResponse(updatedDoctor, updatedUser),
+      user: {
+        id: String(updatedUser._id),
+        email: updatedUser.email,
+        role: normalizeRole(updatedUser.role),
+        doctorStatus: updatedUser.doctorStatus,
+      },
+    });
+  } catch (error) {
+    console.error("Doctor approval error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to approve doctor application.",
+    });
+  }
+};
+
+// PATCH /api/doctors/:id/reject (Admin only)
+export const rejectDoctor = async (req, res) => {
+  try {
+    const doctor = await findDoctorById(req.params.id);
+
+    if (!doctor) {
+      return res.status(404).json({
+        success: false,
+        message: "Doctor application not found.",
+      });
+    }
+
+    if (doctor.status === "rejected") {
+      return res.status(409).json({
+        success: false,
+        message: "Doctor application is already rejected.",
+      });
+    }
+
+    const user = await findUserById(doctor.userId);
+
+    if (!user) {
+      return res.status(500).json({
+        success: false,
+        message: "Linked user account not found.",
+      });
+    }
+
+    const updatedDoctor = await updateDoctorStatus(
+      String(doctor._id),
+      "rejected",
+    );
+
+    await updateUserDoctorStatus(doctor.userId, "rejected");
+
+    // A rejected doctor never keeps operator permission. Admin accounts are
+    // protected inside revokeOperatorFromUser.
+    await revokeOperatorFromUser(doctor.userId);
+
+    const updatedUser = await findUserById(doctor.userId);
+
+    if (!updatedDoctor || !updatedUser) {
+      return res.status(500).json({
+        success: false,
+        message: "Failed to reject doctor application.",
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "Doctor application rejected.",
+      doctor: toDoctorResponse(updatedDoctor, updatedUser),
+      user: {
+        id: String(updatedUser._id),
+        email: updatedUser.email,
+        role: normalizeRole(updatedUser.role),
+        doctorStatus: updatedUser.doctorStatus,
+      },
+    });
+  } catch (error) {
+    console.error("Doctor rejection error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to reject doctor application.",
     });
   }
 };

@@ -1,0 +1,114 @@
+
+import { ObjectId } from "mongodb";
+import { getDB } from "../../config/db.js";
+
+// Better Auth stores its users in this collection.
+const collectionName = "user";
+
+const toObjectId = (value) => {
+  try {
+    return new ObjectId(value);
+  } catch {
+    return null;
+  }
+};
+
+export const findUserById = async (userId) => {
+  const db = getDB();
+
+  const _id = toObjectId(userId);
+
+  if (!_id) return null;
+
+  return await db.collection(collectionName).findOne({ _id });
+};
+
+export const findUsersByIds = async (userIds) => {
+  const db = getDB();
+
+  const objectIds = userIds
+    .map((userId) => toObjectId(userId))
+    .filter((id) => id !== null);
+
+  if (objectIds.length === 0) return [];
+
+  return await db
+    .collection(collectionName)
+    .find({ _id: { $in: objectIds } })
+    .toArray();
+};
+
+export const countAdminUsers = async () => {
+  const db = getDB();
+
+  // Case-insensitive: counts "Admin" no matter how it was spelled in the DB.
+  return await db.collection(collectionName).countDocuments({
+    role: { $regex: "^admin$", $options: "i" },
+  });
+};
+
+export const updateUserRole = async (userId, role) => {
+  const db = getDB();
+
+  const _id = toObjectId(userId);
+
+  if (!_id) return null;
+
+  return await db.collection(collectionName).findOneAndUpdate(
+    { _id },
+    { $set: { role, updatedAt: new Date() } },
+    { returnDocument: "after" },
+  );
+};
+
+export const updateUserDoctorStatus = async (userId, doctorStatus) => {
+  const db = getDB();
+
+  const _id = toObjectId(userId);
+
+  if (!_id) return null;
+
+  return await db.collection(collectionName).findOneAndUpdate(
+    { _id },
+    { $set: { doctorStatus, updatedAt: new Date() } },
+    { returnDocument: "after" },
+  );
+};
+
+// Called when an admin approves a doctor application.
+export const promoteUserToOperator = async (userId) => {
+  const db = getDB();
+
+  const _id = toObjectId(userId);
+
+  if (!_id) return null;
+
+  return await db.collection(collectionName).findOneAndUpdate(
+    { _id },
+    {
+      $set: {
+        role: "Operator",
+        doctorStatus: "approved",
+        updatedAt: new Date(),
+      },
+    },
+    { returnDocument: "after" },
+  );
+};
+
+// Demotes an Operator back to User. An Admin account is never touched, so a
+// rejection can never remove the last Admin from the platform.
+export const revokeOperatorFromUser = async (userId) => {
+  const db = getDB();
+
+  const _id = toObjectId(userId);
+
+  if (!_id) return null;
+
+  return await db.collection(collectionName).findOneAndUpdate(
+    // Admin accounts (any casing) are never demoted by this helper.
+    { _id, role: { $not: { $regex: "^admin$", $options: "i" } } },
+    { $set: { role: "User", updatedAt: new Date() } },
+    { returnDocument: "after" },
+  );
+};
