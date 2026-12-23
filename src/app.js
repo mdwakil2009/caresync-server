@@ -1,11 +1,19 @@
 
 import express from "express";
 import cors from "cors";
+import { databaseMiddleware } from "./middleware/databaseMiddleware.js";
+import doctorRoutes from "./module/doctor/doctor.route.js";
 
 const app = express();
 
 // Middleware
-app.use(cors());
+app.use(
+  cors({
+    origin: process.env.CLIENT_URL,
+    credentials: true,
+  }),
+);
+
 app.use(express.json());
 
 // Root route
@@ -15,5 +23,11 @@ app.get("/", (req, res) => {
     message: "Welcome to CareSync Backend API",
   });
 });
+
+// Database Middleware
+app.use(databaseMiddleware);
+
+// Doctor Routes
+app.use("/api/doctors", doctorRoutes);
 
 export default app;
