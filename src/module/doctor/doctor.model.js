@@ -12,6 +12,9 @@ const toObjectId = (value) => {
   }
 };
 
+const escapeRegex = (value) =>
+  String(value).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
 export const createDoctor = async (doctorData) => {
   const db = getDB();
 
@@ -40,6 +43,181 @@ export const findDoctorsByStatus = async (status) => {
     .find({ status })
     .sort({ createdAt: -1 })
     .toArray();
+};
+
+export const findApprovedDoctors = async () => {
+  const db = getDB();
+
+  return await db
+    .collection(collectionName)
+    .find({
+      status: "approved",
+      isVerified: true,
+    })
+    .sort({ createdAt: -1 })
+    .toArray();
+};
+
+export const findApprovedDoctorsWithFilters = async ({
+  search = "",
+  specialization = "",
+  minFee,
+  maxFee,
+  location = "",
+  sortBy = "createdAt",
+  sortOrder = "desc",
+  page = 1,
+  limit = 9,
+}) => {
+  const db = getDB();
+
+  const andConditions = [];
+
+  const query = {
+    status: "approved",
+    isVerified: true,
+  };
+
+  // Search by doctor name and other doctor information
+  const searchText = String(search).trim();
+
+  if (searchText) {
+    const searchRegex = new RegExp(escapeRegex(searchText), "i");
+
+    const matchingUsers = await db
+      .collection("user")
+      .find(
+        { name: searchRegex },
+        { projection: { _id: 1 } },
+      )
+      .toArray();
+
+    const matchingUserIds = matchingUsers.map((user) =>
+      String(user._id),
+    );
+
+    andConditions.push({
+      $or: [
+        { degree: searchRegex },
+        { specialization: searchRegex },
+        { clinicName: searchRegex },
+        { clinicAddress: searchRegex },
+        { bio: searchRegex },
+        { bmdcNumber: searchRegex },
+        { userId: { $in: matchingUserIds } },
+      ],
+    });
+  }
+
+  // Filter by specialization
+  const specializationText = String(specialization).trim();
+
+  if (specializationText) {
+    andConditions.push({
+      specialization: {
+        $regex: `^${escapeRegex(specializationText)}$`,
+        $options: "i",
+      },
+    });
+  }
+
+  // Filter by consultation fee
+  const feeQuery = {};
+
+  if (
+    minFee !== undefined &&
+    minFee !== null &&
+    minFee !== "" &&
+    Number.isFinite(Number(minFee))
+  ) {
+    feeQuery.$gte = Number(minFee);
+  }
+
+  if (
+    maxFee !== undefined &&
+    maxFee !== null &&
+    maxFee !== "" &&
+    Number.isFinite(Number(maxFee))
+  ) {
+    feeQuery.$lte = Number(maxFee);
+  }
+
+  if (Object.keys(feeQuery).length > 0) {
+    andConditions.push({
+      consultationFee: feeQuery,
+    });
+  }
+
+  // Filter by clinic name or address
+  const locationText = String(location).trim();
+
+  if (locationText) {
+    const locationRegex = new RegExp(
+      escapeRegex(locationText),
+      "i",
+    );
+
+    andConditions.push({
+      $or: [
+        { clinicName: locationRegex },
+        { clinicAddress: locationRegex },
+      ],
+    });
+  }
+
+  if (andConditions.length > 0) {
+    query.$and = andConditions;
+  }
+
+  // Safe sorting
+  const allowedSortFields = [
+    "createdAt",
+    "consultationFee",
+    "experience",
+  ];
+
+  const safeSortBy = allowedSortFields.includes(sortBy)
+    ? sortBy
+    : "createdAt";
+
+  const safeSortOrder = sortOrder === "asc" ? 1 : -1;
+
+  // Safe pagination
+  const requestedPage = Math.floor(Number(page));
+  const requestedLimit = Math.floor(Number(limit));
+
+  const currentPage =
+    Number.isFinite(requestedPage) && requestedPage > 0
+      ? requestedPage
+      : 1;
+
+  const pageLimit =
+    Number.isFinite(requestedLimit) && requestedLimit > 0
+      ? Math.min(requestedLimit, 50)
+      : 9;
+
+  const skip = (currentPage - 1) * pageLimit;
+
+  // Get filtered doctors and total count
+  const [doctors, total] = await Promise.all([
+    db
+      .collection(collectionName)
+      .find(query)
+      .sort({ [safeSortBy]: safeSortOrder })
+      .skip(skip)
+      .limit(pageLimit)
+      .toArray(),
+
+    db.collection(collectionName).countDocuments(query),
+  ]);
+
+  return {
+    doctors,
+    total,
+    page: currentPage,
+    limit: pageLimit,
+    totalPages: Math.ceil(total / pageLimit),
+  };
 };
 
 export const findDoctorById = async (doctorId) => {

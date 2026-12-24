@@ -1,14 +1,17 @@
-
 import {
   createDoctor,
   findDoctorById,
   findDoctorByUserId,
   findDoctorsByStatus,
+  findApprovedDoctors,
+  findApprovedDoctorsWithFilters,
   updateDoctorStatus,
 } from "./doctor.model.js";
+
 import {
   findUserById,
   findUsersByIds,
+  assignDoctorRole,
   promoteUserToOperator,
   revokeOperatorFromUser,
   updateUserDoctorStatus,
@@ -103,19 +106,30 @@ export const registerDoctor = async (req, res) => {
       clinicName,
       clinicAddress,
       bio: bio || "",
-    
     };
 
     await createDoctor(doctorData);
 
-    // Marks the Better Auth user as waiting for approval. The role itself is
-    // never changed here: a new doctor always stays "User".
-    await updateUserDoctorStatus(userId, "pending");
+    // Assign Operator role and pending status after doctor registration.
+    const updatedUser = await assignDoctorRole(userId);
+
+    if (!updatedUser) {
+      return res.status(500).json({
+        success: false,
+        message: "Doctor profile created, but role update failed.",
+      });
+    }
 
     return res.status(201).json({
       success: true,
       message: "Doctor application submitted successfully.",
       status: "pending",
+      user: {
+        id: String(updatedUser._id),
+        email: updatedUser.email,
+        role: normalizeRole(updatedUser.role),
+        doctorStatus: updatedUser.doctorStatus,
+      },
     });
   } catch (error) {
     console.error("Doctor registration error:", error);
@@ -160,13 +174,9 @@ export const getPendingDoctors = async (req, res) => {
   try {
     const doctors = await findDoctorsByStatus("pending");
 
-    const users = await findUsersByIds(
-      doctors.map((doctor) => doctor.userId),
-    );
+    const users = await findUsersByIds(doctors.map((doctor) => doctor.userId));
 
-    const userMap = new Map(
-      users.map((user) => [String(user._id), user]),
-    );
+    const userMap = new Map(users.map((user) => [String(user._id), user]));
 
     return res.status(200).json({
       success: true,
@@ -311,8 +321,8 @@ export const rejectDoctor = async (req, res) => {
 
     await updateUserDoctorStatus(doctor.userId, "rejected");
 
-    // A rejected doctor never keeps operator permission. Admin accounts are
-    // protected inside revokeOperatorFromUser.
+    // A rejected doctor never keeps operator permission.
+    // Admin accounts are protected inside revokeOperatorFromUser.
     await revokeOperatorFromUser(doctor.userId);
 
     const updatedUser = await findUserById(doctor.userId);
@@ -341,6 +351,94 @@ export const rejectDoctor = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Failed to reject doctor application.",
+    });
+  }
+};
+
+// GET /api/doctors - Public approved doctor list
+
+
+export const getApprovedDoctors = async (req, res) => {
+  try {
+    const {
+      search = "",
+      specialization = "",
+      minFee,
+      maxFee,
+      location = "",
+      sortBy = "createdAt",
+      sortOrder = "desc",
+      page = 1,
+      limit = 9,
+    } = req.query;
+
+    const filters = {
+      search: String(search).trim(),
+      specialization: String(specialization).trim(),
+      minFee:
+        minFee !== undefined && minFee !== ""
+          ? Number(minFee)
+          : undefined,
+      maxFee:
+        maxFee !== undefined && maxFee !== ""
+          ? Number(maxFee)
+          : undefined,
+      location: String(location).trim(),
+      sortBy,
+      sortOrder,
+      page,
+      limit,
+    };
+
+    // Validate consultation fee range
+    if (
+      (filters.minFee !== undefined &&
+        (!Number.isFinite(filters.minFee) || filters.minFee < 0)) ||
+      (filters.maxFee !== undefined &&
+        (!Number.isFinite(filters.maxFee) || filters.maxFee < 0)) ||
+      (filters.minFee !== undefined &&
+        filters.maxFee !== undefined &&
+        filters.minFee > filters.maxFee)
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid consultation fee range.",
+      });
+    }
+
+    // Get filtered and paginated doctors
+    const result = await findApprovedDoctorsWithFilters(filters);
+
+    // Get related Better Auth users
+    const users = await findUsersByIds(
+      result.doctors.map((doctor) => doctor.userId),
+    );
+
+    const userMap = new Map(
+      users.map((user) => [String(user._id), user]),
+    );
+
+    const doctors = result.doctors.map((doctor) =>
+      toDoctorResponse(
+        doctor,
+        userMap.get(String(doctor.userId)) || null,
+      ),
+    );
+
+    return res.status(200).json({
+      success: true,
+      count: result.total,
+      totalPages: result.totalPages,
+      currentPage: result.page,
+      limit: result.limit,
+      doctors,
+    });
+  } catch (error) {
+    console.error("Approved doctors error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to load doctors.",
     });
   }
 };

@@ -4,6 +4,7 @@ import { verifyToken } from "../../middleware/verifyToken.js";
 import { verifyRole } from "../../middleware/verifyRole.js";
 import {
   approveDoctor,
+  getApprovedDoctors,
   getDoctorApplication,
   getOwnDoctorProfile,
   getPendingDoctors,
@@ -13,9 +14,11 @@ import {
 
 const router = express.Router();
 
+// Public - approved doctor list
+router.get("/", getApprovedDoctors);
 
 router.post("/register", verifyToken, verifyRole("User"), registerDoctor);
-router.get("/profile", verifyToken, verifyRole("Operator"), getOwnDoctorProfile)
+router.get("/profile", verifyToken, verifyRole("Operator"), getOwnDoctorProfile);
 router.get("/pending", verifyToken, verifyRole("Admin"), getPendingDoctors);
 router.get("/:id", verifyToken, verifyRole("Admin"), getDoctorApplication);
 router.patch("/:id/approve", verifyToken, verifyRole("Admin"), approveDoctor);
