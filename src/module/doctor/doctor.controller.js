@@ -442,3 +442,38 @@ export const getApprovedDoctors = async (req, res) => {
     });
   }
 };
+
+// GET /api/doctors/details/:id - Public approved doctor details
+export const getDoctorById = async (req, res) => {
+  try {
+    const doctor = await findDoctorById(req.params.id);
+
+    if (!doctor || doctor.status !== "approved" || !doctor.isVerified) {
+      return res.status(404).json({
+        success: false,
+        message: "Doctor not found.",
+      });
+    }
+
+    const user = await findUserById(doctor.userId);
+
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        message: "Doctor not found.",
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      doctor: toDoctorResponse(doctor, user),
+    });
+  } catch (error) {
+    console.error("Public doctor details error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to load doctor details.",
+    });
+  }
+};

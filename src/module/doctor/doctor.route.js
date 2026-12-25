@@ -6,6 +6,7 @@ import {
   approveDoctor,
   getApprovedDoctors,
   getDoctorApplication,
+  getDoctorById,
   getOwnDoctorProfile,
   getPendingDoctors,
   registerDoctor,
@@ -16,6 +17,10 @@ const router = express.Router();
 
 // Public - approved doctor list
 router.get("/", getApprovedDoctors);
+
+// Public - approved doctor details
+router.get("/details/:id", getDoctorById);
+
 
 router.post("/register", verifyToken, verifyRole("User"), registerDoctor);
 router.get("/profile", verifyToken, verifyRole("Operator"), getOwnDoctorProfile);

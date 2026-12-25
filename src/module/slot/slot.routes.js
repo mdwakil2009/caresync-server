@@ -1,10 +1,10 @@
-
 import express from "express";
 import { verifyToken } from "../../middleware/verifyToken.js";
 import { verifyRole } from "../../middleware/verifyRole.js";
 import {
   createDoctorSlot,
   getOwnDoctorSlots,
+  getDoctorAvailableSlots,
   updateDoctorSlot,
   deleteDoctorSlot,
 } from "./slot.controller.js";
@@ -12,32 +12,15 @@ import {
 const router = express.Router();
 
 // POST /api/slots - Operator only
-router.post(
-  "/",
-  verifyToken,
-  verifyRole("Operator"),
-  createDoctorSlot,
-);
+router.post("/", verifyToken, verifyRole("Operator"), createDoctorSlot);
+
 // GET /api/slots - Operator only
-router.get(
-  "/",
-  verifyToken,
-  verifyRole("Operator"),
-  getOwnDoctorSlots,
-);
+router.get("/", verifyToken, verifyRole("Operator"), getOwnDoctorSlots);
 // PATCH /api/slots/:id - Operator only
-router.patch(
-  "/:id",
-  verifyToken,
-  verifyRole("Operator"),
-  updateDoctorSlot,
-);
+router.patch("/:id", verifyToken, verifyRole("Operator"), updateDoctorSlot);
 
 // DELETE /api/slots/:id - Operator only
-router.delete(
-  "/:id",
-  verifyToken,
-  verifyRole("Operator"),
-  deleteDoctorSlot,
-);
+router.delete("/:id", verifyToken, verifyRole("Operator"), deleteDoctorSlot);
 export default router;
+// GET /api/slots/doctor/:doctorId - Public
+router.get("/doctor/:doctorId", getDoctorAvailableSlots);

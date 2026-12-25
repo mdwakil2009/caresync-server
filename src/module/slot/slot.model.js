@@ -131,3 +131,20 @@ export const deleteSlotById = async ({
     status: "available",
   });
 };
+// Get available slots by doctor ID - Public
+export const findAvailableSlotsByDoctorId = async (doctorId) => {
+  const db = getDB();
+
+  const doctorObjectId = toObjectId(doctorId);
+
+  if (!doctorObjectId) return [];
+
+  return await db
+    .collection(collectionName)
+    .find({
+      doctorId: doctorObjectId,
+      status: "available",
+    })
+    .sort({ date: 1, startTime: 1 })
+    .toArray();
+};

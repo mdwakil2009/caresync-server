@@ -1,13 +1,16 @@
-
 import {
   createSlot,
   findOverlappingSlot,
   findSlotsByDoctorId,
+  findAvailableSlotsByDoctorId,
   updateSlotById,
   deleteSlotById,
 } from "./slot.model.js";
 
-import { findDoctorByUserId } from "../doctor/doctor.model.js";
+import {
+  findDoctorByUserId,
+  findDoctorById,
+} from "../doctor/doctor.model.js";
 
 // POST /api/slots - Operator only
 export const createDoctorSlot = async (req, res) => {
@@ -375,6 +378,36 @@ export const deleteDoctorSlot = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Failed to delete slot.",
+    });
+  }
+};
+// GET /api/slots/doctor/:doctorId - Public
+export const getDoctorAvailableSlots = async (req, res) => {
+  try {
+    const { doctorId } = req.params;
+
+    const doctor = await findDoctorById(doctorId);
+
+    if (!doctor || doctor.status !== "approved" || !doctor.isVerified) {
+      return res.status(404).json({
+        success: false,
+        message: "Doctor not found.",
+      });
+    }
+
+    const slots = await findAvailableSlotsByDoctorId(doctorId);
+
+    return res.status(200).json({
+      success: true,
+      count: slots.length,
+      slots,
+    });
+  } catch (error) {
+    console.error("Get doctor available slots error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to load doctor slots.",
     });
   }
 };
