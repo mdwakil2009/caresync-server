@@ -5,6 +5,8 @@ import { verifyRole } from "../../middleware/verifyRole.js";
 import {
   createDoctorSlot,
   getOwnDoctorSlots,
+  updateDoctorSlot,
+  deleteDoctorSlot,
 } from "./slot.controller.js";
 
 const router = express.Router();
@@ -22,5 +24,20 @@ router.get(
   verifyToken,
   verifyRole("Operator"),
   getOwnDoctorSlots,
+);
+// PATCH /api/slots/:id - Operator only
+router.patch(
+  "/:id",
+  verifyToken,
+  verifyRole("Operator"),
+  updateDoctorSlot,
+);
+
+// DELETE /api/slots/:id - Operator only
+router.delete(
+  "/:id",
+  verifyToken,
+  verifyRole("Operator"),
+  deleteDoctorSlot,
 );
 export default router;
