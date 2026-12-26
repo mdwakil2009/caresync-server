@@ -12,9 +12,10 @@ import {
   reserveSlotById,
   confirmSlotReservation,
   releaseExpiredSlotReservation,
+  releaseSlotReservation,
 } from "../slot/slot.model.js";
-import stripe from "../../config/stripe.js";
 
+import stripe from "../../config/stripe.js";
 
 // Create appointment
 export const createPatientAppointment = async (req, res) => {
@@ -30,16 +31,16 @@ export const createPatientAppointment = async (req, res) => {
 
     // Find selected slot
     const slot = await findSlotById(slotId);
-    if (slot) {
-  await releaseExpiredSlotReservation(slotId);
-}
 
-    if (!slot || slot.status !== "available") {
+    if (!slot) {
       return res.status(404).json({
         success: false,
         message: "This slot is not available",
       });
     }
+
+    // Release expired reservation
+    await releaseExpiredSlotReservation(slotId);
 
     // Check whether slot is already confirmed
     const existingAppointment =
@@ -97,7 +98,6 @@ export const createPatientAppointment = async (req, res) => {
     });
   }
 };
-
 
 // Get logged-in patient's appointments
 export const getMyAppointments = async (req, res) => {
@@ -184,6 +184,66 @@ export const createStripeCheckoutSession = async (req, res) => {
   }
 };
 
+// Cancel appointment after Stripe Checkout cancellation
+export const cancelPatientAppointment = async (req, res) => {
+  try {
+    const { appointmentId } = req.body;
+
+    if (!appointmentId) {
+      return res.status(400).json({
+        success: false,
+        message: "Appointment ID is required.",
+      });
+    }
+
+    const appointment = await findAppointmentById(appointmentId);
+
+    if (
+      !appointment ||
+      appointment.patientId !== req.user.id ||
+      appointment.status !== "Pending"
+    ) {
+      return res.status(404).json({
+        success: false,
+        message: "Pending appointment not found.",
+      });
+    }
+
+    const session = await stripe.checkout.sessions.retrieve(
+      appointment.stripeSessionId,
+    );
+
+    if (session.payment_status === "paid") {
+      return res.status(409).json({
+        success: false,
+        message: "This appointment has already been paid.",
+      });
+    }
+
+    await updateAppointmentPayment(appointmentId, {
+      status: "Cancelled",
+      paymentStatus: "Unpaid",
+    });
+
+ await releaseSlotReservation({
+  slotId: appointment.slotId,
+  patientId: appointment.patientId,
+});
+
+    return res.status(200).json({
+      success: true,
+      message: "Appointment cancelled successfully.",
+    });
+  } catch (error) {
+    console.error("Cancel appointment error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to cancel appointment.",
+    });
+  }
+};
+
 // Handle Stripe Webhook
 export const handleStripeWebhook = async (req, res) => {
   const signature = req.headers["stripe-signature"];
@@ -209,30 +269,30 @@ export const handleStripeWebhook = async (req, res) => {
       if (session.payment_status === "paid") {
         const appointmentId = session.metadata?.appointmentId;
 
-   if (appointmentId) {
-  const appointment = await findAppointmentById(appointmentId);
+        if (appointmentId) {
+          const appointment = await findAppointmentById(appointmentId);
 
-  if (
-    appointment &&
-    appointment.status === "Pending" &&
-    appointment.stripeSessionId === session.id
-  ) {
-    const result = await confirmSlotReservation({
-      slotId: appointment.slotId,
-      patientId: appointment.patientId,
-    });
+          if (
+            appointment &&
+            appointment.status === "Pending" &&
+            appointment.stripeSessionId === session.id
+          ) {
+            const result = await confirmSlotReservation({
+              slotId: appointment.slotId,
+              patientId: appointment.patientId,
+            });
 
-    if (result.modifiedCount === 1) {
-      await updateAppointmentPayment(appointmentId, {
-        status: "Confirmed",
-        paymentStatus: "Paid",
-        transactionId: session.payment_intent,
-        stripeSessionId: session.id,
-        paidAt: new Date(),
-      });
-    }
-  }
-}
+            if (result && result.modifiedCount === 1) {
+              await updateAppointmentPayment(appointmentId, {
+                status: "Confirmed",
+                paymentStatus: "Paid",
+                transactionId: session.payment_intent,
+                stripeSessionId: session.id,
+                paidAt: new Date(),
+              });
+            }
+          }
+        }
       }
     }
 
@@ -246,9 +306,3 @@ export const handleStripeWebhook = async (req, res) => {
     });
   }
 };
-
-// Create appointment
-
-
-
-

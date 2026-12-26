@@ -252,3 +252,36 @@ export const releaseExpiredSlotReservation = async (slotId) => {
     },
   );
 };
+
+// Release a patient's reserved slot
+export const releaseSlotReservation = async ({
+  slotId,
+  patientId,
+}) => {
+  const db = getDB();
+
+  const _id = toObjectId(slotId);
+
+  if (!_id || !patientId) {
+    return null;
+  }
+
+  return await db.collection(collectionName).updateOne(
+    {
+      _id,
+      status: "reserved",
+      reservedBy: patientId,
+    },
+    {
+      $set: {
+        status: "available",
+        updatedAt: new Date(),
+      },
+      $unset: {
+        reservedBy: "",
+        reservedAt: "",
+        reservationExpiresAt: "",
+      },
+    },
+  );
+};
