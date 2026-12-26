@@ -50,6 +50,11 @@ const toDoctorResponse = (doctor, user) => ({
   clinicName: doctor.clinicName,
   clinicAddress: doctor.clinicAddress,
   bio: doctor.bio || "",
+  languages: Array.isArray(doctor.languages)
+    ? doctor.languages.filter((language) => typeof language === "string")
+    : typeof doctor.languages === "string"
+      ? doctor.languages
+      : null,
   status: doctor.status,
   isVerified: doctor.isVerified,
   createdAt: doctor.createdAt,

@@ -12,6 +12,7 @@ import {
   findDoctorByUserId,
   findDoctorById,
 } from "../doctor/doctor.model.js";
+import { findConfirmedAppointmentsBySlotIds } from "../appointment/appointment.model.js";
 // POST /api/slots - Operator only
 export const createDoctorSlot = async (req, res) => {
   try {
@@ -397,10 +398,24 @@ export const getDoctorAvailableSlots = async (req, res) => {
 
     const slots = await findAvailableSlotsByDoctorId(doctorId);
 
+    // A slot with a confirmed appointment is booked even if the slot document
+    // itself was left as "available" by older data.
+    const confirmedAppointments = await findConfirmedAppointmentsBySlotIds(
+      slots.map((slot) => String(slot._id)),
+    );
+    const confirmedSlotIds = new Set(
+      confirmedAppointments.map((appointment) => String(appointment.slotId)),
+    );
+    const accurateSlots = slots.map((slot) =>
+      confirmedSlotIds.has(String(slot._id))
+        ? { ...slot, status: "booked" }
+        : slot,
+    );
+
     return res.status(200).json({
       success: true,
-      count: slots.length,
-      slots,
+      count: accurateSlots.length,
+      slots: accurateSlots,
     });
   } catch (error) {
     console.error("Get doctor available slots error:", error);

@@ -36,6 +36,17 @@ export const findAppointmentById = async (appointmentId) => {
   return await db.collection(collectionName).findOne({ _id });
 };
 
+// Find appointment by the Stripe Checkout Session it was created for
+export const findAppointmentByStripeSessionId = async (sessionId) => {
+  if (typeof sessionId !== "string" || !sessionId.trim()) return null;
+
+  const db = getDB();
+
+  return await db
+    .collection(collectionName)
+    .findOne({ stripeSessionId: sessionId.trim() });
+};
+
 // Find confirmed appointment for a slot
 export const findConfirmedAppointmentBySlot = async (slotId) => {
   const db = getDB();
@@ -48,6 +59,23 @@ export const findConfirmedAppointmentBySlot = async (slotId) => {
     slotId: slotObjectId,
     status: "Confirmed",
   });
+};
+
+// Find confirmed appointments for a set of slots (used to keep public slot
+// listings accurate even if legacy slot docs still say "available").
+export const findConfirmedAppointmentsBySlotIds = async (slotIds = []) => {
+  const db = getDB();
+  const objectIds = slotIds.map(toObjectId).filter(Boolean);
+
+  if (objectIds.length === 0) return [];
+
+  return await db
+    .collection(collectionName)
+    .find(
+      { slotId: { $in: objectIds }, status: "Confirmed" },
+      { projection: { slotId: 1 } },
+    )
+    .toArray();
 };
 
 // Find appointments by patient
@@ -80,4 +108,43 @@ export const updateAppointmentPayment = async (
       },
     },
   );
+};
+
+// Atomically cancel an appointment only while it is still Pending.
+// Returns the updated document, or null when it was already confirmed/cancelled.
+export const cancelPendingAppointment = async (
+  appointmentId,
+  paymentData = {},
+) => {
+  const db = getDB();
+
+  const _id = toObjectId(appointmentId);
+
+  if (!_id) return null;
+
+  return await db.collection(collectionName).findOneAndUpdate(
+    { _id, status: "Pending" },
+    {
+      $set: {
+        ...paymentData,
+        status: "Cancelled",
+        updatedAt: new Date(),
+      },
+    },
+    { returnDocument: "after" },
+  );
+};
+
+// Find paid appointments by patient
+export const findPaidAppointmentsByPatientId = async (patientId) => {
+  const db = getDB();
+
+  return await db
+    .collection(collectionName)
+    .find({
+      patientId,
+      paymentStatus: "Paid",
+    })
+    .sort({ paidAt: -1 })
+    .toArray();
 };

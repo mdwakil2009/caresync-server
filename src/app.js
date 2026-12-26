@@ -15,6 +15,12 @@ import {
 
 const app = express();
 
+// Temporary request debugging
+app.use((req, res, next) => {
+  console.log("INCOMING REQUEST:", req.method, req.originalUrl);
+  next();
+});
+
 // CORS Middleware
 app.use(
   cors({
@@ -54,7 +60,37 @@ app.use("/api/slots", slotRoutes);
 // User Routes
 app.use("/api/users", userRoutes);
 
+// Check registered appointment routes
+console.log(
+  "APP APPOINTMENT ROUTES:",
+  appointmentRoutes.stack
+    .filter((layer) => layer.route)
+    .map((layer) => ({
+      path: layer.route.path,
+      methods: layer.route.methods,
+    })),
+);
+
 // Appointment Routes
 app.use("/api/appointments", appointmentRoutes);
+
+// Temporary direct route test
+app.get("/api/appointments/test-direct", (req, res) => {
+  res.status(200).json({
+    success: true,
+    message: "Direct app route working",
+  });
+});
+
+// Check final app router
+console.log(
+  "FINAL APP ROUTER:",
+  app.router.stack
+    .filter((layer) => layer.route || layer.name === "router")
+    .map((layer) => ({
+      name: layer.name,
+      path: layer.route?.path,
+    })),
+);
 
 export default app;

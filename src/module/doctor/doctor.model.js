@@ -230,6 +230,19 @@ export const findDoctorById = async (doctorId) => {
   return await db.collection(collectionName).findOne({ _id });
 };
 
+export const findDoctorsByIds = async (doctorIds = []) => {
+  const db = getDB();
+
+  const objectIds = doctorIds.map(toObjectId).filter((id) => id !== null);
+
+  if (objectIds.length === 0) return [];
+
+  return await db
+    .collection(collectionName)
+    .find({ _id: { $in: objectIds } })
+    .toArray();
+};
+
 export const updateDoctorStatus = async (doctorId, status) => {
   const db = getDB();
 

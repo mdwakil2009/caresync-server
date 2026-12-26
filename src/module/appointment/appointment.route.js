@@ -5,18 +5,22 @@ import { verifyRole } from "../../middleware/verifyRole.js";
 import {
   createPatientAppointment,
   getMyAppointments,
+  getMyPaymentHistory,
   createStripeCheckoutSession,
+  getCheckoutAppointment,
   cancelPatientAppointment,
 } from "./appointment.controller.js";
 
 const router = express.Router();
-
+console.log("PAYMENT HISTORY ROUTE FILE LOADED");
 // Patient booking
 router.post("/", verifyToken, verifyRole("User"), createPatientAppointment);
 
 // Get logged-in patient's appointments
 router.get("/my", verifyToken, verifyRole("User"), getMyAppointments);
-
+router.get("/test-payment", (req, res) => {
+  res.status(200).json({ message: "Payment test route working" });
+});
 // Create Stripe Checkout Session
 router.post(
   "/checkout",
@@ -25,12 +29,32 @@ router.post(
   createStripeCheckoutSession,
 );
 
+// Backend-verified payment/appointment status for the success page
+router.get(
+  "/checkout-session/:sessionId",
+  verifyToken,
+  verifyRole("User"),
+  getCheckoutAppointment,
+);
+
 // Cancel patient appointment
 router.post(
   "/cancel",
   verifyToken,
   verifyRole("User"),
   cancelPatientAppointment,
+);
+// Get logged-in patient's payment history
+router.get(
+  "/my/payments",
+  verifyToken,
+  verifyRole("User"),
+  getMyPaymentHistory,
+);
+
+console.log(
+  "REGISTERED APPOINTMENT ROUTES:",
+  router.stack.map((layer) => layer.route?.path).filter(Boolean),
 );
 
 export default router;
