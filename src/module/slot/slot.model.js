@@ -148,3 +148,107 @@ export const findAvailableSlotsByDoctorId = async (doctorId) => {
     .sort({ date: 1, startTime: 1 })
     .toArray();
 };
+// Reserve an available slot for a patient
+export const reserveSlotById = async ({
+  slotId,
+  patientId,
+}) => {
+  const db = getDB();
+
+  const _id = toObjectId(slotId);
+
+  if (!_id || !patientId) {
+    return null;
+  }
+
+  const now = new Date();
+
+  const result = await db.collection(collectionName).updateOne(
+    {
+      _id,
+      $or: [
+        { status: "available" },
+        {
+          status: "reserved",
+          reservationExpiresAt: { $lte: now },
+        },
+      ],
+    },
+    {
+      $set: {
+        status: "reserved",
+        reservedBy: patientId,
+        reservedAt: now,
+        reservationExpiresAt: new Date(now.getTime() + 10 * 60 * 1000),
+        updatedAt: now,
+      },
+    },
+  );
+
+  if (result.modifiedCount === 0) {
+    return null;
+  }
+
+  return await findSlotById(slotId);
+};
+// Confirm a reserved slot after successful payment
+export const confirmSlotReservation = async ({
+  slotId,
+  patientId,
+}) => {
+  const db = getDB();
+
+  const _id = toObjectId(slotId);
+
+  if (!_id || !patientId) {
+    return null;
+  }
+
+  return await db.collection(collectionName).updateOne(
+    {
+      _id,
+      status: "reserved",
+      reservedBy: patientId,
+    },
+    {
+      $set: {
+        status: "booked",
+        updatedAt: new Date(),
+      },
+      $unset: {
+        reservationExpiresAt: "",
+        reservedAt: "",
+        reservedBy: "",
+      },
+    },
+  );
+};
+// Release an expired reservation
+export const releaseExpiredSlotReservation = async (slotId) => {
+  const db = getDB();
+
+  const _id = toObjectId(slotId);
+
+  if (!_id) {
+    return null;
+  }
+
+  return await db.collection(collectionName).updateOne(
+    {
+      _id,
+      status: "reserved",
+      reservationExpiresAt: { $lte: new Date() },
+    },
+    {
+      $set: {
+        status: "available",
+        updatedAt: new Date(),
+      },
+      $unset: {
+        reservedBy: "",
+        reservedAt: "",
+        reservationExpiresAt: "",
+      },
+    },
+  );
+};

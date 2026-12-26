@@ -5,10 +5,10 @@ import {
   createDoctorSlot,
   getOwnDoctorSlots,
   getDoctorAvailableSlots,
+  getSlotById,
   updateDoctorSlot,
   deleteDoctorSlot,
 } from "./slot.controller.js";
-
 const router = express.Router();
 
 // POST /api/slots - Operator only
@@ -24,3 +24,5 @@ router.delete("/:id", verifyToken, verifyRole("Operator"), deleteDoctorSlot);
 export default router;
 // GET /api/slots/doctor/:doctorId - Public
 router.get("/doctor/:doctorId", getDoctorAvailableSlots);
+// GET /api/slots/:id - Public
+router.get("/:id", getSlotById);

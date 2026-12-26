@@ -1,13 +1,21 @@
 
 import express from "express";
 import cors from "cors";
+
 import { databaseMiddleware } from "./middleware/databaseMiddleware.js";
+
 import doctorRoutes from "./module/doctor/doctor.route.js";
 import userRoutes from "./module/user/user.route.js";
-import slotRoutes from "../src/module/slot/slot.routes.js";
+import slotRoutes from "./module/slot/slot.routes.js";
+import appointmentRoutes from "./module/appointment/appointment.route.js";
+
+import {
+  handleStripeWebhook,
+} from "./module/appointment/appointment.controller.js";
+
 const app = express();
 
-// Middleware
+// CORS Middleware
 app.use(
   cors({
     origin: process.env.CLIENT_URL,
@@ -15,9 +23,21 @@ app.use(
   }),
 );
 
+// Database Middleware
+app.use(databaseMiddleware);
+
+// Stripe Webhook
+// Must be before express.json()
+app.post(
+  "/api/appointments/webhook",
+  express.raw({ type: "application/json" }),
+  handleStripeWebhook,
+);
+
+// JSON Middleware
 app.use(express.json());
 
-// Root route
+// Root Route
 app.get("/", (req, res) => {
   res.status(200).json({
     success: true,
@@ -25,16 +45,16 @@ app.get("/", (req, res) => {
   });
 });
 
-// Database Middleware
-app.use(databaseMiddleware);
-
 // Doctor Routes
 app.use("/api/doctors", doctorRoutes);
 
 // Slot Routes
 app.use("/api/slots", slotRoutes);
 
-// User Role Management Routes
+// User Routes
 app.use("/api/users", userRoutes);
+
+// Appointment Routes
+app.use("/api/appointments", appointmentRoutes);
 
 export default app;

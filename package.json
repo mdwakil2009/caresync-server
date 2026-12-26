@@ -3,15 +3,14 @@
   "version": "1.0.0",
   "description": "CareSync Backend API",
   "main": "server.js",
-
-"scripts": {
-  "dev": "nodemon server.js",
-  "start": "node server.js",
-  "seed:admin": "node scripts/seed-admin.js",
-  "lint": "eslint .",
-  "lint:fix": "eslint . --fix",
-  "lint:check": "eslint . --max-warnings 0"
-},
+  "scripts": {
+    "dev": "nodemon server.js",
+    "start": "node server.js",
+    "seed:admin": "node scripts/seed-admin.js",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "lint:check": "eslint . --max-warnings 0"
+  },
   "keywords": [],
   "author": "",
   "license": "ISC",
@@ -21,7 +20,8 @@
     "dotenv": "^18.0.10",
     "express": "^5.3.0",
     "jose": "^6.3.1",
-    "mongodb": "^8.0.0"
+    "mongodb": "^8.0.0",
+    "stripe": "^23.4.0"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",
