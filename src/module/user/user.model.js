@@ -146,3 +146,21 @@ export const revokeOperatorFromUser = async (userId) => {
     { returnDocument: "after" },
   );
 };
+
+export const updateUserProfile = async (userId, profileData) => {
+  const db = getDB();
+  const _id = toObjectId(userId);
+
+  if (!_id) return null;
+
+  return await db.collection(collectionName).findOneAndUpdate(
+    { _id },
+    {
+      $set: {
+        ...profileData,
+        updatedAt: new Date(),
+      },
+    },
+    { returnDocument: "after" },
+  );
+};

@@ -4,6 +4,7 @@ import {
   findUserById,
   updateUserDoctorStatus,
   updateUserRole,
+  updateUserProfile,
 } from "./user.model.js";
 import { findDoctorByUserId } from "../doctor/doctor.model.js";
 
@@ -106,6 +107,82 @@ export const changeUserRole = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Failed to update user role.",
+    });
+  }
+};
+
+export const updateMyProfile = async (req, res) => {
+  try {
+    const { name, phone, bio, image } = req.body;
+
+    const profileData = {};
+
+    if (typeof name === "string") {
+      const trimmedName = name.trim();
+
+      if (!trimmedName) {
+        return res.status(400).json({
+          success: false,
+          message: "Name cannot be empty.",
+        });
+      }
+
+      if (trimmedName.length > 100) {
+        return res.status(400).json({
+          success: false,
+          message: "Name cannot exceed 100 characters.",
+        });
+      }
+
+      profileData.name = trimmedName;
+    }
+
+    if (typeof phone === "string") {
+      profileData.phone = phone.trim();
+    }
+
+    if (typeof bio === "string") {
+      profileData.bio = bio.trim();
+    }
+
+    if (typeof image === "string") {
+      profileData.image = image.trim();
+    }
+
+    if (Object.keys(profileData).length === 0) {
+      return res.status(400).json({
+        success: false,
+        message: "No valid profile information provided.",
+      });
+    }
+
+    const updatedUser = await updateUserProfile(req.user.id, profileData);
+
+    if (!updatedUser) {
+      return res.status(404).json({
+        success: false,
+        message: "User not found.",
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "Profile updated successfully.",
+      user: {
+        id: String(updatedUser._id),
+        name: updatedUser.name,
+        email: updatedUser.email,
+        phone: updatedUser.phone || "",
+        bio: updatedUser.bio || "",
+        image: updatedUser.image || "",
+      },
+    });
+  } catch (error) {
+    console.error("Profile update error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to update profile.",
     });
   }
 };
