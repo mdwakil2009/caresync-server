@@ -9,15 +9,17 @@ import userRoutes from "./module/user/user.route.js";
 import slotRoutes from "./module/slot/slot.routes.js";
 import appointmentRoutes from "./module/appointment/appointment.route.js";
 import analyticsRoutes from "./module/analytics/analytics.route.js";
+
 import {
   handleStripeWebhook,
 } from "./module/appointment/appointment.controller.js";
 
 const app = express();
 
-// Temporary request debugging
+// Request Logging
 app.use((req, res, next) => {
-  console.log("INCOMING REQUEST:", req.method, req.originalUrl);
+  console.log(`[${new Date().toISOString()}] ${req.method} ${req.originalUrl}`);
+
   next();
 });
 
@@ -60,29 +62,34 @@ app.use("/api/slots", slotRoutes);
 // User Routes
 app.use("/api/users", userRoutes);
 
-
-
 // Appointment Routes
 app.use("/api/appointments", appointmentRoutes);
 
-// Temporary direct route test
-app.get("/api/appointments/test-direct", (req, res) => {
-  res.status(200).json({
-    success: true,
-    message: "Direct app route working",
+// Analytics Routes
+app.use("/api/analytics", analyticsRoutes);
+
+// Global 404 Handler
+app.use((req, res) => {
+  console.log("ROUTE NOT FOUND:", req.method, req.originalUrl);
+
+  return res.status(404).json({
+    success: false,
+    message: `Route not found: ${req.method} ${req.originalUrl}`,
   });
 });
 
-// Check final app router
-console.log(
-  "FINAL APP ROUTER:",
-  app.router.stack
-    .filter((layer) => layer.route || layer.name === "router")
-    .map((layer) => ({
-      name: layer.name,
-      path: layer.route?.path,
-    })),
-);
-// Analytics Routes
-app.use("/api/analytics", analyticsRoutes);
+// Global Error Handler
+app.use((error, req, res, next) => {
+  console.error("GLOBAL API ERROR:", error);
+
+  if (res.headersSent) {
+    return next(error);
+  }
+
+  return res.status(error.status || 500).json({
+    success: false,
+    message: error.message || "Internal server error.",
+  });
+});
+
 export default app;
