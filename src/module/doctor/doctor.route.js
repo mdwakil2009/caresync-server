@@ -12,6 +12,7 @@ import {
   registerDoctor,
   rejectDoctor,
   updateOwnDoctorProfile,
+  getDoctorsByAdminStatus,
 } from "./doctor.controller.js";
 
 const router = express.Router();
@@ -23,7 +24,12 @@ router.get("/", getApprovedDoctors);
 router.get("/details/:id", getDoctorById);
 
 // Operator - own profile
-router.get("/profile", verifyToken, verifyRole("Operator"), getOwnDoctorProfile);
+router.get(
+  "/profile",
+  verifyToken,
+  verifyRole("Operator"),
+  getOwnDoctorProfile,
+);
 
 router.patch(
   "/profile",
@@ -33,12 +39,51 @@ router.patch(
 );
 
 // User - doctor registration
-router.post("/register", verifyToken, verifyRole("User"), registerDoctor);
+router.post(
+  "/register",
+  verifyToken,
+  verifyRole("User"),
+  registerDoctor,
+);
 
-// Admin routes
-router.get("/pending", verifyToken, verifyRole("Admin"), getPendingDoctors);
-router.get("/:id", verifyToken, verifyRole("Admin"), getDoctorApplication);
-router.patch("/:id/approve", verifyToken, verifyRole("Admin"), approveDoctor);
-router.patch("/:id/reject", verifyToken, verifyRole("Admin"), rejectDoctor);
+// Admin - doctor applications by status
+router.get(
+  "/admin",
+  verifyToken,
+  verifyRole("Admin"),
+  getDoctorsByAdminStatus,
+);
+
+// Admin - pending doctor applications
+router.get(
+  "/pending",
+  verifyToken,
+  verifyRole("Admin"),
+  getPendingDoctors,
+);
+
+// Admin - individual doctor application
+router.get(
+  "/:id",
+  verifyToken,
+  verifyRole("Admin"),
+  getDoctorApplication,
+);
+
+// Admin - approve doctor
+router.patch(
+  "/:id/approve",
+  verifyToken,
+  verifyRole("Admin"),
+  approveDoctor,
+);
+
+// Admin - reject doctor
+router.patch(
+  "/:id/reject",
+  verifyToken,
+  verifyRole("Admin"),
+  rejectDoctor,
+);
 
 export default router;

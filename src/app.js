@@ -8,7 +8,7 @@ import doctorRoutes from "./module/doctor/doctor.route.js";
 import userRoutes from "./module/user/user.route.js";
 import slotRoutes from "./module/slot/slot.routes.js";
 import appointmentRoutes from "./module/appointment/appointment.route.js";
-
+import analyticsRoutes from "./module/analytics/analytics.route.js";
 import {
   handleStripeWebhook,
 } from "./module/appointment/appointment.controller.js";
@@ -83,5 +83,6 @@ console.log(
       path: layer.route?.path,
     })),
 );
-
+// Analytics Routes
+app.use("/api/analytics", analyticsRoutes);
 export default app;

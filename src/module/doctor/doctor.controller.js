@@ -201,6 +201,49 @@ export const getPendingDoctors = async (req, res) => {
   }
 };
 
+export const getDoctorsByAdminStatus = async (req, res) => {
+  try {
+    const { status } = req.query;
+
+    const allowedStatuses = ["pending", "approved", "rejected"];
+
+    if (!allowedStatuses.includes(status)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid doctor status.",
+      });
+    }
+
+    const doctors = await findDoctorsByStatus(status);
+
+    const users = await findUsersByIds(
+      doctors.map((doctor) => doctor.userId),
+    );
+
+    const userMap = new Map(
+      users.map((user) => [String(user._id), user]),
+    );
+
+    return res.status(200).json({
+      success: true,
+      count: doctors.length,
+      doctors: doctors.map((doctor) =>
+        toDoctorResponse(
+          doctor,
+          userMap.get(String(doctor.userId)) || null,
+        ),
+      ),
+    });
+  } catch (error) {
+    console.error("Admin doctors error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to load doctor applications.",
+    });
+  }
+};
+
 // GET /api/doctors/:id (Admin only) - full professional information
 export const getDoctorApplication = async (req, res) => {
   try {
