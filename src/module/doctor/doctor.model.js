@@ -262,3 +262,42 @@ export const updateDoctorStatus = async (doctorId, status) => {
     { returnDocument: "after" },
   );
 };
+export const updateDoctorProfileByUserId = async (
+  userId,
+  profileData,
+) => {
+  const db = getDB();
+
+  const allowedFields = [
+    "degree",
+    "specialization",
+    "bmdcNumber",
+    "experience",
+    "consultationFee",
+    "clinicName",
+    "clinicAddress",
+    "bio",
+  ];
+
+  const updateData = {};
+
+  allowedFields.forEach((field) => {
+    if (profileData[field] !== undefined) {
+      updateData[field] = profileData[field];
+    }
+  });
+
+  if (Object.keys(updateData).length === 0) {
+    return null;
+  }
+
+  updateData.updatedAt = new Date();
+
+  return await db.collection(collectionName).findOneAndUpdate(
+    { userId },
+    {
+      $set: updateData,
+    },
+    { returnDocument: "after" },
+  );
+};

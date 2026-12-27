@@ -6,6 +6,7 @@ import {
   findApprovedDoctors,
   findApprovedDoctorsWithFilters,
   updateDoctorStatus,
+  updateDoctorProfileByUserId,
 } from "./doctor.model.js";
 
 import {
@@ -479,6 +480,83 @@ export const getDoctorById = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Failed to load doctor details.",
+    });
+  }
+};
+// PATCH /api/doctors/profile (Operator only)
+export const updateOwnDoctorProfile = async (req, res) => {
+  try {
+    const doctor = await findDoctorByUserId(req.user.id);
+
+    if (!doctor) {
+      return res.status(404).json({
+        success: false,
+        message: "No doctor profile found.",
+      });
+    }
+
+    const {
+      degree,
+      specialization,
+      bmdcNumber,
+      experience,
+      consultationFee,
+      clinicName,
+      clinicAddress,
+      bio,
+    } = req.body;
+
+    if (
+      !degree?.trim() ||
+      !specialization?.trim() ||
+      !bmdcNumber?.trim() ||
+      !clinicName?.trim() ||
+      !clinicAddress?.trim() ||
+      !Number.isFinite(Number(experience)) ||
+      Number(experience) < 0 ||
+      !Number.isFinite(Number(consultationFee)) ||
+      Number(consultationFee) < 0
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Please provide valid professional information.",
+      });
+    }
+
+    const updatedDoctor = await updateDoctorProfileByUserId(
+      req.user.id,
+      {
+        degree: degree.trim(),
+        specialization: specialization.trim(),
+        bmdcNumber: bmdcNumber.trim(),
+        experience: Number(experience),
+        consultationFee: Number(consultationFee),
+        clinicName: clinicName.trim(),
+        clinicAddress: clinicAddress.trim(),
+        bio: typeof bio === "string" ? bio.trim() : "",
+      },
+    );
+
+    if (!updatedDoctor) {
+      return res.status(404).json({
+        success: false,
+        message: "Failed to update doctor profile.",
+      });
+    }
+
+    const user = await findUserById(doctor.userId);
+
+    return res.status(200).json({
+      success: true,
+      message: "Doctor profile updated successfully.",
+      doctor: toDoctorResponse(updatedDoctor, user),
+    });
+  } catch (error) {
+    console.error("Update Own Doctor Profile Error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to update doctor profile.",
     });
   }
 };

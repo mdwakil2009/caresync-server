@@ -12,6 +12,12 @@ export const verifyRole = (...allowedRoles) => {
 
     const role = req.user.role;
 
+    console.log("ROLE DEBUG:", {
+      userId: req.user.id,
+      role: role,
+      allowedRoles,
+    });
+
     if (!allowedRoles.includes(role)) {
       return res.status(403).json({
         success: false,
@@ -25,7 +31,13 @@ export const verifyRole = (...allowedRoles) => {
           .collection("doctors")
           .findOne({ userId: req.user.id });
 
-        if (doctor && doctor.status !== "approved") {
+        console.log("DOCTOR DEBUG:", {
+          found: !!doctor,
+          status: doctor?.status,
+          isVerified: doctor?.isVerified,
+        });
+
+        if (!doctor || doctor.status !== "approved") {
           return res.status(403).json({
             success: false,
             message:

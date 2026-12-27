@@ -11,6 +11,7 @@ import {
   getPendingDoctors,
   registerDoctor,
   rejectDoctor,
+  updateOwnDoctorProfile,
 } from "./doctor.controller.js";
 
 const router = express.Router();
@@ -21,9 +22,20 @@ router.get("/", getApprovedDoctors);
 // Public - approved doctor details
 router.get("/details/:id", getDoctorById);
 
-
-router.post("/register", verifyToken, verifyRole("User"), registerDoctor);
+// Operator - own profile
 router.get("/profile", verifyToken, verifyRole("Operator"), getOwnDoctorProfile);
+
+router.patch(
+  "/profile",
+  verifyToken,
+  verifyRole("Operator"),
+  updateOwnDoctorProfile,
+);
+
+// User - doctor registration
+router.post("/register", verifyToken, verifyRole("User"), registerDoctor);
+
+// Admin routes
 router.get("/pending", verifyToken, verifyRole("Admin"), getPendingDoctors);
 router.get("/:id", verifyToken, verifyRole("Admin"), getDoctorApplication);
 router.patch("/:id/approve", verifyToken, verifyRole("Admin"), approveDoctor);
