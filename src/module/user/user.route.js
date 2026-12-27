@@ -5,6 +5,7 @@ import {
   changeUserRole,
   updateMyProfile,
   updateAccountStatus,
+  getAllUsersForAdmin,
 } from "./user.controller.js";
 
 const router = express.Router();
@@ -20,5 +21,12 @@ router.patch(
   verifyToken,
   verifyRole("Admin"),
   updateAccountStatus,
+);
+// Admin only: get all registered users
+router.get(
+  "/admin/manage",
+  verifyToken,
+  verifyRole("Admin"),
+  getAllUsersForAdmin,
 );
 export default router;

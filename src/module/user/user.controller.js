@@ -2,6 +2,7 @@
 import {
   countAdminUsers,
   findUserById,
+  findAllUsersForAdmin,
   updateUserDoctorStatus,
   updateUserRole,
   updateUserProfile,
@@ -245,6 +246,58 @@ export const updateAccountStatus = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Failed to update account status.",
+    });
+  }
+};
+export const getAllUsersForAdmin = async (req, res) => {
+  try {
+    const { search = "", role = "", status = "" } = req.query;
+
+    const allowedRoles = ["User", "Operator", "Admin"];
+    const allowedStatuses = ["active", "suspended"];
+
+    if (role && !allowedRoles.includes(role)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid role filter.",
+      });
+    }
+
+    if (status && !allowedStatuses.includes(status)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid account status filter.",
+      });
+    }
+
+    const users = await findAllUsersForAdmin({
+      search: typeof search === "string" ? search : "",
+      role,
+      status,
+    });
+
+    const formattedUsers = users.map((user) => ({
+      id: String(user._id),
+      name: user.name || "Unknown User",
+      email: user.email || "",
+      image: user.image || "",
+      role: normalizeRole(user.role),
+      status: user.accountStatus || "active",
+      doctorStatus: user.doctorStatus || null,
+      createdAt: user.createdAt || null,
+    }));
+
+    return res.status(200).json({
+      success: true,
+      message: "Users retrieved successfully.",
+      users: formattedUsers,
+    });
+  } catch (error) {
+    console.error("Get all users error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to retrieve users.",
     });
   }
 };

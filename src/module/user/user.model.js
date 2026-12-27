@@ -186,3 +186,49 @@ export const updateUserAccountStatus = async (userId, accountStatus) => {
     { returnDocument: "after" },
   );
 };
+export const findAllUsersForAdmin = async ({
+  search = "",
+  role = "",
+  status = "",
+} = {}) => {
+  const db = getDB();
+
+  const query = {};
+
+  if (search.trim()) {
+    query.$or = [
+      { name: { $regex: search.trim(), $options: "i" } },
+      { email: { $regex: search.trim(), $options: "i" } },
+    ];
+  }
+
+  if (role) {
+    query.role = { $regex: `^${role}$`, $options: "i" };
+  }
+
+  if (status === "active") {
+    query.$or = [
+      ...(query.$or || []),
+      { accountStatus: "active" },
+      { accountStatus: { $exists: false } },
+    ];
+  } else if (status === "suspended") {
+    query.accountStatus = "suspended";
+  }
+
+  return await db
+    .collection(collectionName)
+    .find(query, {
+      projection: {
+        name: 1,
+        email: 1,
+        image: 1,
+        role: 1,
+        accountStatus: 1,
+        createdAt: 1,
+        doctorStatus: 1,
+      },
+    })
+    .sort({ createdAt: -1 })
+    .toArray();
+};  
