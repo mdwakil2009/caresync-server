@@ -10,6 +10,7 @@ import {
   findPaidAppointmentsByPatientId,
   findConfirmedAppointmentBySlot,
   updateAppointmentPayment,
+  getOperatorAnalytics,
 } from "./appointment.model.js";
 
 import {
@@ -1014,6 +1015,34 @@ export const getMyPatients = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Failed to retrieve patients.",
+    });
+  }
+};
+// Get logged-in doctor's earnings and analytics
+export const getOperatorAnalyticsData = async (req, res) => {
+  try {
+    const doctor = await findDoctorByUserId(req.user.id);
+
+    if (!doctor || doctor.status !== "approved" || !doctor.isVerified) {
+      return res.status(403).json({
+        success: false,
+        message: "Doctor account is not approved or verified.",
+      });
+    }
+
+    const analytics = await getOperatorAnalytics(doctor._id);
+
+    return res.status(200).json({
+      success: true,
+      message: "Operator analytics retrieved successfully.",
+      data: analytics,
+    });
+  } catch (error) {
+    console.error("Get operator analytics error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to retrieve operator analytics.",
     });
   }
 };

@@ -9,7 +9,8 @@ import {
   createStripeCheckoutSession,
   getCheckoutAppointment,
   cancelPatientAppointment,
-  getMyPatients,
+   getMyPatients,
+  getOperatorAnalyticsData,
    
 } from "./appointment.controller.js";
 
@@ -61,4 +62,11 @@ console.log(
 );
 // Get logged-in doctor's patients
 router.get("/my-patients", verifyToken, verifyRole("Operator"), getMyPatients);
+// Get logged-in doctor's earnings and analytics
+router.get(
+  "/analytics/operator",
+  verifyToken,
+  verifyRole("Operator"),
+  getOperatorAnalyticsData,
+);
 export default router;

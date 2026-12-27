@@ -167,3 +167,99 @@ export const findAppointmentsByDoctorId = async (doctorId) => {
     .sort({ date: 1, startTime: 1 })
     .toArray();
 };
+// Get operator appointment analytics
+export const getOperatorAnalytics = async (doctorId) => {
+  const db = getDB();
+  const _id = toObjectId(doctorId);
+
+  if (!_id) {
+    return {
+      totalAppointments: 0,
+      totalRevenue: 0,
+      monthlyAppointments: [],
+    };
+  }
+
+  const result = await db.collection(collectionName).aggregate([
+    {
+      $match: {
+        doctorId: _id,
+        status: "Confirmed",
+      },
+    },
+    {
+      $facet: {
+        summary: [
+          {
+            $group: {
+              _id: null,
+              totalAppointments: { $sum: 1 },
+            },
+          },
+          {
+            $project: {
+              _id: 0,
+              totalAppointments: 1,
+            },
+          },
+        ],
+        revenue: [
+          {
+            $match: {
+              paymentStatus: "Paid",
+            },
+          },
+          {
+            $lookup: {
+              from: "slots",
+              localField: "slotId",
+              foreignField: "_id",
+              as: "slot",
+            },
+          },
+          { $unwind: "$slot" },
+          {
+            $group: {
+              _id: null,
+              totalRevenue: { $sum: "$slot.fee" },
+            },
+          },
+          {
+            $project: {
+              _id: 0,
+              totalRevenue: 1,
+            },
+          },
+        ],
+        monthlyAppointments: [
+          {
+            $group: {
+              _id: {
+                year: { $year: "$createdAt" },
+                month: { $month: "$createdAt" },
+              },
+              total: { $sum: 1 },
+            },
+          },
+          { $sort: { "_id.year": 1, "_id.month": 1 } },
+          {
+            $project: {
+              _id: 0,
+              year: "$_id.year",
+              month: "$_id.month",
+              total: 1,
+            },
+          },
+        ],
+      },
+    },
+  ]).toArray();
+
+  const analytics = result[0] || {};
+
+  return {
+    totalAppointments: analytics.summary?.[0]?.totalAppointments || 0,
+    totalRevenue: analytics.revenue?.[0]?.totalRevenue || 0,
+    monthlyAppointments: analytics.monthlyAppointments || [],
+  };
+};
