@@ -1,7 +1,6 @@
 
 import express from "express";
 import cors from "cors";
-
 import { databaseMiddleware } from "./middleware/databaseMiddleware.js";
 
 import doctorRoutes from "./module/doctor/doctor.route.js";
@@ -9,6 +8,7 @@ import userRoutes from "./module/user/user.route.js";
 import slotRoutes from "./module/slot/slot.routes.js";
 import appointmentRoutes from "./module/appointment/appointment.route.js";
 import analyticsRoutes from "./module/analytics/analytics.route.js";
+import departmentRoutes from "./module/department/department.route.js";
 
 import {
   handleStripeWebhook,
@@ -19,7 +19,6 @@ const app = express();
 // Request Logging
 app.use((req, res, next) => {
   console.log(`[${new Date().toISOString()}] ${req.method} ${req.originalUrl}`);
-
   next();
 });
 
@@ -67,6 +66,9 @@ app.use("/api/appointments", appointmentRoutes);
 
 // Analytics Routes
 app.use("/api/analytics", analyticsRoutes);
+
+// Department Routes
+app.use("/api/departments", departmentRoutes);
 
 // Global 404 Handler
 app.use((req, res) => {
