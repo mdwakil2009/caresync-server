@@ -11,6 +11,8 @@ import {
   findConfirmedAppointmentBySlot,
   updateAppointmentPayment,
   getOperatorAnalytics,
+  findAllAppointmentsForAdmin,
+  findAllPaymentsForAdmin,
 } from "./appointment.model.js";
 
 import {
@@ -1043,6 +1045,176 @@ export const getOperatorAnalyticsData = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Failed to retrieve operator analytics.",
+    });
+  }
+};
+
+// Get all platform appointments for Admin
+export const getAllAppointmentsForAdmin = async (req, res) => {
+  try {
+    const { search = "", status = "", paymentStatus = "" } = req.query;
+
+    const appointments = await findAllAppointmentsForAdmin({
+      search: normalizeString(search),
+      status: normalizeString(status),
+      paymentStatus: normalizeString(paymentStatus),
+    });
+
+    // Collect unique doctor and patient IDs
+    const doctorIds = [
+      ...new Set(
+        appointments
+          .map((appointment) => String(appointment.doctorId || ""))
+          .filter(Boolean),
+      ),
+    ];
+
+    const patientIds = [
+      ...new Set(
+        appointments
+          .map((appointment) => String(appointment.patientId || ""))
+          .filter(Boolean),
+      ),
+    ];
+
+    // Fetch doctors and users
+    const doctors = await findDoctorsByIds(doctorIds);
+
+    const userIds = [
+      ...new Set([
+        ...patientIds,
+        ...doctors.map((doctor) => String(doctor.userId)),
+      ]),
+    ];
+
+    const users = await findUsersByIds(userIds);
+
+    // Create lookup maps
+    const userMap = new Map(
+      users.map((user) => [String(user._id), user]),
+    );
+
+    const doctorMap = new Map(
+      doctors.map((doctor) => [
+        String(doctor._id),
+        doctor,
+      ]),
+    );
+
+    return res.status(200).json({
+      success: true,
+      message: "All appointments fetched successfully.",
+
+      data: appointments.map((appointment) => {
+        const doctor = doctorMap.get(
+          String(appointment.doctorId || ""),
+        );
+
+        const doctorUser = doctor
+          ? userMap.get(String(doctor.userId))
+          : null;
+
+        const patient = userMap.get(
+          String(appointment.patientId || ""),
+        );
+
+        return {
+          _id: String(appointment._id),
+
+          bookingReference: appointment.bookingReference || "",
+
+          // Patient information
+          patientName:
+            appointment.patientName ||
+            patient?.name ||
+            "Unknown Patient",
+
+          patientEmail: patient?.email || "",
+          patientPhone: appointment.phone || patient?.phone || "",
+
+          // Doctor information
+          doctorName: doctorUser?.name
+            ? `Dr. ${doctorUser.name.replace(/^dr\.?\s+/i, "")}`
+            : "Doctor",
+
+          doctorEmail: doctorUser?.email || "",
+
+          department: doctor?.specialization || "",
+
+          // Appointment information
+          doctorId: appointment.doctorId
+            ? String(appointment.doctorId)
+            : null,
+
+          patientId: appointment.patientId
+            ? String(appointment.patientId)
+            : null,
+
+          slotId: appointment.slotId
+            ? String(appointment.slotId)
+            : null,
+
+          scheduledAt: appointment.date || null,
+
+          startTime: appointment.startTime || null,
+          endTime: appointment.endTime || null,
+
+          consultationMode: appointment.mode || "",
+
+          status: appointment.status || "Pending",
+
+          // Keep payment fields for API compatibility.
+          // The Appointments page does not need to display them.
+          paymentStatus: appointment.paymentStatus || "Unpaid",
+          fee: appointment.fee ?? 0,
+          paidAmount: appointment.paidAmount ?? null,
+          transactionId: appointment.transactionId || null,
+          stripeSessionId: appointment.stripeSessionId || null,
+          paidAt: appointment.paidAt || null,
+
+          createdAt: appointment.createdAt || null,
+        };
+      }),
+    });
+  } catch (error) {
+    console.error("Get all admin appointments error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to fetch appointments.",
+    });
+  }
+};
+
+// Get all platform payment transactions for Admin
+export const getAllPaymentsForAdmin = async (req, res) => {
+  try {
+    const payments = await findAllPaymentsForAdmin();
+
+    return res.status(200).json({
+      success: true,
+      message: "Payment transactions fetched successfully.",
+      data: payments.map((payment) => ({
+        _id: String(payment._id),
+        appointmentId: String(payment._id),
+        bookingReference: payment.bookingReference || "",
+        patientName: payment.patientName || "",
+        doctorId: payment.doctorId ? String(payment.doctorId) : null,
+        amount: payment.paidAmount ?? payment.fee ?? 0,
+        currency: "BDT",
+        paymentStatus: payment.paymentStatus || "Unpaid",
+        transactionId: payment.transactionId || null,
+        stripeSessionId: payment.stripeSessionId || null,
+        paidAt: payment.paidAt || null,
+        createdAt: payment.createdAt || null,
+      })),
+    });
+  } catch (error) {
+    console.error("Get all admin payments error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to fetch payment transactions.",
     });
   }
 };

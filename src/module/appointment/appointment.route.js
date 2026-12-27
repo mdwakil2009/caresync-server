@@ -1,4 +1,3 @@
-
 import express from "express";
 import { verifyToken } from "../../middleware/verifyToken.js";
 import { verifyRole } from "../../middleware/verifyRole.js";
@@ -9,11 +8,11 @@ import {
   createStripeCheckoutSession,
   getCheckoutAppointment,
   cancelPatientAppointment,
-   getMyPatients,
+  getMyPatients,
   getOperatorAnalyticsData,
-   
+  getAllAppointmentsForAdmin,
+  getAllPaymentsForAdmin,
 } from "./appointment.controller.js";
-
 
 const router = express.Router();
 console.log("PAYMENT HISTORY ROUTE FILE LOADED");
@@ -68,5 +67,20 @@ router.get(
   verifyToken,
   verifyRole("Operator"),
   getOperatorAnalyticsData,
+);
+// Admin: Get all platform appointments
+router.get(
+  "/admin/all",
+  verifyToken,
+  verifyRole("Admin"),
+  getAllAppointmentsForAdmin,
+);
+
+// Admin: Get all payment transactions
+router.get(
+  "/admin/payments",
+  verifyToken,
+  verifyRole("Admin"),
+  getAllPaymentsForAdmin,
 );
 export default router;

@@ -263,3 +263,112 @@ export const getOperatorAnalytics = async (doctorId) => {
     monthlyAppointments: analytics.monthlyAppointments || [],
   };
 };
+// Get all appointments for Admin
+export const findAllAppointmentsForAdmin = async ({
+  search = "",
+  status = "",
+  paymentStatus = "",
+} = {}) => {
+  const db = getDB();
+
+  const match = {};
+
+  if (status) {
+    match.status = status;
+  }
+
+  if (paymentStatus) {
+    match.paymentStatus = paymentStatus;
+  }
+
+  if (search) {
+    const searchRegex = new RegExp(
+      search.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"),
+      "i",
+    );
+
+    match.$or = [
+      { patientName: searchRegex },
+      { bookingReference: searchRegex },
+      { transactionId: searchRegex },
+    ];
+  }
+
+  return await db
+    .collection(collectionName)
+    .aggregate([
+      { $match: match },
+      { $sort: { createdAt: -1 } },
+      {
+        $lookup: {
+          from: "doctors",
+          localField: "doctorId",
+          foreignField: "_id",
+          as: "doctor",
+        },
+      },
+      {
+        $unwind: {
+          path: "$doctor",
+          preserveNullAndEmptyArrays: true,
+        },
+      },
+      {
+        $lookup: {
+          from: "user",
+          localField: "doctor.userId",
+          foreignField: "_id",
+          as: "doctorUser",
+        },
+      },
+      {
+        $unwind: {
+          path: "$doctorUser",
+          preserveNullAndEmptyArrays: true,
+        },
+      },
+      {
+        $project: {
+          bookingReference: 1,
+          patientId: 1,
+          patientName: 1,
+          phone: 1,
+          doctorId: 1,
+          date: 1,
+          startTime: 1,
+          endTime: 1,
+          fee: 1,
+          paidAmount: 1,
+          mode: 1,
+          status: 1,
+          paymentStatus: 1,
+          transactionId: 1,
+          stripeSessionId: 1,
+          paidAt: 1,
+          createdAt: 1,
+          "doctor.name": "$doctorUser.name",
+          "doctor.image": "$doctorUser.image",
+          "doctor.specialization": "$doctor.specialization",
+          "doctor.degree": "$doctor.degree",
+        },
+      },
+    ])
+    .toArray();
+};
+
+// Get all payment transactions for Admin
+export const findAllPaymentsForAdmin = async () => {
+  const db = getDB();
+
+  return await db
+    .collection(collectionName)
+    .find({
+      $or: [
+        { paymentStatus: "Paid" },
+        { transactionId: { $exists: true, $ne: null } },
+        { stripeSessionId: { $exists: true, $ne: null } },
+      ],
+    })
+    .sort({ paidAt: -1, createdAt: -1 })
+    .toArray();
+};
