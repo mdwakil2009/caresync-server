@@ -9,7 +9,10 @@ import {
   createStripeCheckoutSession,
   getCheckoutAppointment,
   cancelPatientAppointment,
+  getMyPatients,
+   
 } from "./appointment.controller.js";
+
 
 const router = express.Router();
 console.log("PAYMENT HISTORY ROUTE FILE LOADED");
@@ -56,5 +59,6 @@ console.log(
   "REGISTERED APPOINTMENT ROUTES:",
   router.stack.map((layer) => layer.route?.path).filter(Boolean),
 );
-
+// Get logged-in doctor's patients
+router.get("/my-patients", verifyToken, verifyRole("Operator"), getMyPatients);
 export default router;

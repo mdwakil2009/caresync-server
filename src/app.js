@@ -59,25 +59,8 @@ app.use("/api/slots", slotRoutes);
 
 // User Routes
 app.use("/api/users", userRoutes);
-console.log(
-  "USER ROUTES:",
-  userRoutes.stack
-    .filter((layer) => layer.route)
-    .map((layer) => ({
-      path: layer.route.path,
-      methods: layer.route.methods,
-    })),
-);
-// Check registered appointment routes
-console.log(
-  "APP APPOINTMENT ROUTES:",
-  appointmentRoutes.stack
-    .filter((layer) => layer.route)
-    .map((layer) => ({
-      path: layer.route.path,
-      methods: layer.route.methods,
-    })),
-);
+
+
 
 // Appointment Routes
 app.use("/api/appointments", appointmentRoutes);

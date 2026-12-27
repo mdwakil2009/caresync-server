@@ -6,6 +6,7 @@ import {
   findAppointmentById,
   findAppointmentByStripeSessionId,
   findAppointmentsByPatientId,
+  findAppointmentsByDoctorId,
   findPaidAppointmentsByPatientId,
   findConfirmedAppointmentBySlot,
   updateAppointmentPayment,
@@ -25,6 +26,7 @@ import {
 import {
   findDoctorById,
   findDoctorsByIds,
+  findDoctorByUserId,
 } from "../doctor/doctor.model.js";
 import { findUserById, findUsersByIds } from "../user/user.model.js";
 import stripe from "../../config/stripe.js";
@@ -954,6 +956,64 @@ export const getMyPaymentHistory = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Failed to fetch payment history",
+    });
+  }
+};
+// Get logged-in doctor's patients
+export const getMyPatients = async (req, res) => {
+  try {
+    const doctor = await findDoctorByUserId(req.user.id);
+
+    if (!doctor || doctor.status !== "approved" || !doctor.isVerified) {
+      return res.status(403).json({
+        success: false,
+        message: "Doctor account is not approved or verified.",
+      });
+    }
+
+    const appointments = await findAppointmentsByDoctorId(doctor._id);
+
+    const patientIds = [
+      ...new Set(appointments.map((appointment) => appointment.patientId)),
+    ];
+
+    const patients = await findUsersByIds(patientIds);
+
+    const patientMap = new Map(
+      patients.map((patient) => [patient._id.toString(), patient]),
+    );
+
+    const result = appointments.map((appointment) => {
+      const patient = patientMap.get(appointment.patientId);
+
+      return {
+        _id: String(appointment._id),
+        patientId: appointment.patientId,
+        date: appointment.date,
+        startTime: appointment.startTime,
+        endTime: appointment.endTime,
+        status: appointment.status,
+        patient: patient
+          ? {
+              _id: String(patient._id),
+              name: patient.name || "Unknown Patient",
+              email: patient.email || "",
+            }
+          : null,
+      };
+    });
+
+    return res.status(200).json({
+      success: true,
+      message: "Patients retrieved successfully.",
+      data: result,
+    });
+  } catch (error) {
+    console.error("Get my patients error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to retrieve patients.",
     });
   }
 };

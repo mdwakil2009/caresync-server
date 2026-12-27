@@ -1,6 +1,8 @@
 
 import { ObjectId } from "mongodb";
 import { getDB } from "../../config/db.js";
+import { findDoctorByUserId } from "../doctor/doctor.model.js";
+import { findUsersByIds } from "../user/user.model.js";
 
 const collectionName = "appointments";
 
@@ -146,5 +148,22 @@ export const findPaidAppointmentsByPatientId = async (patientId) => {
       paymentStatus: "Paid",
     })
     .sort({ paidAt: -1 })
+    .toArray();
+};
+// Find appointments by doctor
+export const findAppointmentsByDoctorId = async (doctorId) => {
+  const db = getDB();
+
+  const _id = toObjectId(doctorId);
+
+  if (!_id) return [];
+
+  return await db
+    .collection(collectionName)
+    .find({
+      doctorId: _id,
+      status: "Confirmed",
+    })
+    .sort({ date: 1, startTime: 1 })
     .toArray();
 };
