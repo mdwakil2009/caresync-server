@@ -164,3 +164,25 @@ export const updateUserProfile = async (userId, profileData) => {
     { returnDocument: "after" },
   );
 };
+
+export const updateUserAccountStatus = async (userId, accountStatus) => {
+  const db = getDB();
+  const _id = toObjectId(userId);
+
+  if (!_id) return null;
+
+  if (!["active", "suspended"].includes(accountStatus)) {
+    return null;
+  }
+
+  return await db.collection(collectionName).findOneAndUpdate(
+    { _id },
+    {
+      $set: {
+        accountStatus,
+        updatedAt: new Date(),
+      },
+    },
+    { returnDocument: "after" },
+  );
+};

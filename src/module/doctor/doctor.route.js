@@ -13,6 +13,8 @@ import {
   rejectDoctor,
   updateOwnDoctorProfile,
   getDoctorsByAdminStatus,
+  getAllDoctorsForAdmin,
+  updateDoctorVerification,
 } from "./doctor.controller.js";
 
 const router = express.Router();
@@ -85,5 +87,18 @@ router.patch(
   verifyRole("Admin"),
   rejectDoctor,
 );
-
+// Admin - manage all doctors
+router.get(
+  "/admin/manage",
+  verifyToken,
+  verifyRole("Admin"),
+  getAllDoctorsForAdmin,
+);
+// Admin - enable or disable doctor verification badge
+router.patch(
+  "/admin/:id/verification",
+  verifyToken,
+  verifyRole("Admin"),
+  updateDoctorVerification,
+);
 export default router;

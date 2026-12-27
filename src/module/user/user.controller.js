@@ -5,6 +5,7 @@ import {
   updateUserDoctorStatus,
   updateUserRole,
   updateUserProfile,
+  updateUserAccountStatus,
 } from "./user.model.js";
 import { findDoctorByUserId } from "../doctor/doctor.model.js";
 
@@ -183,6 +184,67 @@ export const updateMyProfile = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Failed to update profile.",
+    });
+  }
+};
+
+export const updateAccountStatus = async (req, res) => {
+  try {
+    const { accountStatus } = req.body;
+    const targetId = req.params.id;
+
+    if (!["active", "suspended"].includes(accountStatus)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid account status.",
+      });
+    }
+
+    const targetUser = await findUserById(targetId);
+
+    if (!targetUser) {
+      return res.status(404).json({
+        success: false,
+        message: "User not found.",
+      });
+    }
+
+    if (normalizeRole(targetUser.role) === "Admin") {
+      return res.status(403).json({
+        success: false,
+        message: "Admin accounts cannot be suspended.",
+      });
+    }
+
+    const updatedUser = await updateUserAccountStatus(
+      targetId,
+      accountStatus,
+    );
+
+    if (!updatedUser) {
+      return res.status(500).json({
+        success: false,
+        message: "Failed to update account status.",
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: `Account ${accountStatus} successfully.`,
+      user: {
+        id: String(updatedUser._id),
+        name: updatedUser.name,
+        email: updatedUser.email,
+        role: normalizeRole(updatedUser.role),
+        accountStatus: updatedUser.accountStatus,
+      },
+    });
+  } catch (error) {
+    console.error("Account status update error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to update account status.",
     });
   }
 };

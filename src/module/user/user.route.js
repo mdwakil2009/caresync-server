@@ -4,6 +4,7 @@ import { verifyRole } from "../../middleware/verifyRole.js";
 import {
   changeUserRole,
   updateMyProfile,
+  updateAccountStatus,
 } from "./user.controller.js";
 
 const router = express.Router();
@@ -13,5 +14,11 @@ router.patch("/me/profile", verifyToken, updateMyProfile);
 
 // Admin only: change a user's role
 router.patch("/:id/role", verifyToken, verifyRole("Admin"), changeUserRole);
-
+// Admin only: suspend or reactivate a user account
+router.patch(
+  "/:id/status",
+  verifyToken,
+  verifyRole("Admin"),
+  updateAccountStatus,
+);
 export default router;

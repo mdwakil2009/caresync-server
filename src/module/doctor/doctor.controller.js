@@ -7,6 +7,8 @@ import {
   findApprovedDoctorsWithFilters,
   updateDoctorStatus,
   updateDoctorProfileByUserId,
+  findAllDoctorsForAdmin,
+  updateDoctorVerificationBadge,
 } from "./doctor.model.js";
 
 import {
@@ -600,6 +602,108 @@ export const updateOwnDoctorProfile = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Failed to update doctor profile.",
+    });
+  }
+};
+
+export const getAllDoctorsForAdmin = async (req, res) => {
+  try {
+    const { search = "", status = "", accountStatus = "" } = req.query;
+
+    const allowedStatuses = ["", "pending", "approved", "rejected"];
+    const allowedAccountStatuses = ["", "active", "suspended"];
+
+    if (!allowedStatuses.includes(status)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid doctor status.",
+      });
+    }
+
+    if (!allowedAccountStatuses.includes(accountStatus)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid account status.",
+      });
+    }
+
+    const results = await findAllDoctorsForAdmin({
+      search: String(search),
+      status,
+      accountStatus,
+    });
+
+    return res.status(200).json({
+      success: true,
+      count: results.length,
+      doctors: results.map(({ doctor, user }) => ({
+        ...toDoctorResponse(doctor, user),
+        accountStatus: user?.accountStatus || "active",
+      })),
+    });
+  } catch (error) {
+    console.error("Admin doctor management error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to load doctors.",
+    });
+  }
+};
+
+export const updateDoctorVerification = async (req, res) => {
+  try {
+    const { isVerified } = req.body;
+    const doctorId = req.params.id;
+
+    if (typeof isVerified !== "boolean") {
+      return res.status(400).json({
+        success: false,
+        message: "isVerified must be a boolean.",
+      });
+    }
+
+    const doctor = await findDoctorById(doctorId);
+
+    if (!doctor) {
+      return res.status(404).json({
+        success: false,
+        message: "Doctor not found.",
+      });
+    }
+
+    if (doctor.status !== "approved") {
+      return res.status(409).json({
+        success: false,
+        message: "Only approved doctors can have their verification badge updated.",
+      });
+    }
+
+    const updatedDoctor = await updateDoctorVerificationBadge(
+      doctorId,
+      isVerified,
+    );
+
+    if (!updatedDoctor) {
+      return res.status(500).json({
+        success: false,
+        message: "Failed to update doctor verification.",
+      });
+    }
+
+    const user = await findUserById(updatedDoctor.userId);
+
+    return res.status(200).json({
+      success: true,
+      message: `Doctor verification ${isVerified ? "enabled" : "disabled"} successfully.`,
+      doctor: toDoctorResponse(updatedDoctor, user),
+    });
+  } catch (error) {
+    console.error("Doctor verification update error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to update doctor verification.",
     });
   }
 };

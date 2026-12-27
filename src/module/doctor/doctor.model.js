@@ -301,3 +301,113 @@ export const updateDoctorProfileByUserId = async (
     { returnDocument: "after" },
   );
 };
+
+export const findAllDoctorsForAdmin = async ({
+  search = "",
+  status = "",
+  accountStatus = "",
+} = {}) => {
+  const db = getDB();
+
+  const query = {};
+
+  if (status && ["pending", "approved", "rejected"].includes(status)) {
+    query.status = status;
+  }
+
+  if (search.trim()) {
+    const searchRegex = new RegExp(escapeRegex(search.trim()), "i");
+
+    const matchingUsers = await db
+      .collection("user")
+      .find(
+        {
+          $or: [
+            { name: searchRegex },
+            { email: searchRegex },
+          ],
+        },
+        { projection: { _id: 1 } },
+      )
+      .toArray();
+
+    const matchingUserIds = matchingUsers.map((user) =>
+      String(user._id),
+    );
+
+    query.$or = [
+      { specialization: searchRegex },
+      { degree: searchRegex },
+      { bmdcNumber: searchRegex },
+      { clinicName: searchRegex },
+      { clinicAddress: searchRegex },
+      { userId: { $in: matchingUserIds } },
+    ];
+  }
+
+  const doctors = await db
+    .collection(collectionName)
+    .find(query)
+    .sort({ createdAt: -1 })
+    .toArray();
+
+  const users = await db
+    .collection("user")
+    .find(
+      {
+        _id: {
+          $in: doctors
+            .map((doctor) => toObjectId(doctor.userId))
+            .filter(Boolean),
+        },
+      },
+    )
+    .toArray();
+
+  const userMap = new Map(
+    users.map((user) => [String(user._id), user]),
+  );
+
+  return doctors
+    .map((doctor) => {
+      const user = userMap.get(String(doctor.userId));
+
+      return {
+        doctor,
+        user: user || null,
+      };
+    })
+    .filter(({ user }) => {
+      if (!accountStatus) return true;
+
+      const currentStatus = user?.accountStatus || "active";
+
+      return currentStatus === accountStatus;
+    });
+};
+
+export const updateDoctorVerificationBadge = async (
+  doctorId,
+  isVerified,
+) => {
+  const db = getDB();
+  const _id = toObjectId(doctorId);
+
+  if (!_id || typeof isVerified !== "boolean") {
+    return null;
+  }
+
+  return await db.collection(collectionName).findOneAndUpdate(
+    {
+      _id,
+      status: "approved",
+    },
+    {
+      $set: {
+        isVerified,
+        updatedAt: new Date(),
+      },
+    },
+    { returnDocument: "after" },
+  );
+};
