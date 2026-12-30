@@ -194,26 +194,34 @@ export const findAllUsersForAdmin = async ({
   const db = getDB();
 
   const query = {};
+  const andConditions = [];
+  const escapedSearch = search.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-  if (search.trim()) {
+  if (escapedSearch) {
     query.$or = [
-      { name: { $regex: search.trim(), $options: "i" } },
-      { email: { $regex: search.trim(), $options: "i" } },
+      { name: { $regex: escapedSearch, $options: "i" } },
+      { email: { $regex: escapedSearch, $options: "i" } },
     ];
   }
 
   if (role) {
-    query.role = { $regex: `^${role}$`, $options: "i" };
+    const escapedRole = role.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    query.role = { $regex: `^${escapedRole}$`, $options: "i" };
   }
 
   if (status === "active") {
-    query.$or = [
-      ...(query.$or || []),
-      { accountStatus: "active" },
-      { accountStatus: { $exists: false } },
-    ];
+    andConditions.push({
+      $or: [
+        { accountStatus: "active" },
+        { accountStatus: { $exists: false } },
+      ],
+    });
   } else if (status === "suspended") {
     query.accountStatus = "suspended";
+  }
+
+  if (andConditions.length > 0) {
+    query.$and = andConditions;
   }
 
   return await db

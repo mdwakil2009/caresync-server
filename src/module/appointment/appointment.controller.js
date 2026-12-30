@@ -9,6 +9,7 @@ import {
   findAppointmentsByDoctorId,
   findPaidAppointmentsByPatientId,
   findConfirmedAppointmentBySlot,
+  completeConfirmedAppointment,
   updateAppointmentPayment,
   getOperatorAnalytics,
   findAllAppointmentsForAdmin,
@@ -1020,6 +1021,81 @@ export const getMyPatients = async (req, res) => {
     });
   }
 };
+// Operator: mark a confirmed appointment as completed
+export const markAppointmentCompleted = async (req, res) => {
+  try {
+    const doctor = await findDoctorByUserId(req.user.id);
+
+    if (!doctor || doctor.status !== "approved" || !doctor.isVerified) {
+      return res.status(403).json({
+        success: false,
+        message: "Doctor account is not approved or verified.",
+      });
+    }
+
+    const appointmentId = normalizeString(req.params.id);
+
+    if (!appointmentId) {
+      return res.status(400).json({
+        success: false,
+        message: "Appointment ID is required.",
+      });
+    }
+
+    const existing = await findAppointmentById(appointmentId);
+
+    if (!existing || String(existing.doctorId) !== String(doctor._id)) {
+      return res.status(404).json({
+        success: false,
+        message: "Appointment not found.",
+      });
+    }
+
+    if (existing.status === "Completed") {
+      return res.status(200).json({
+        success: true,
+        message: "Appointment is already marked as completed.",
+        appointment: toAppointmentResponse(existing),
+      });
+    }
+
+    if (existing.status !== "Confirmed") {
+      return res.status(409).json({
+        success: false,
+        message: "Only confirmed appointments can be marked as completed.",
+      });
+    }
+
+    const completed = await completeConfirmedAppointment({
+      appointmentId,
+      doctorId: doctor._id,
+    });
+
+    if (!completed) {
+      const latest = await findAppointmentById(appointmentId);
+
+      return res.status(409).json({
+        success: false,
+        message: "This appointment could not be marked as completed.",
+        appointment: latest ? toAppointmentResponse(latest) : null,
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "Appointment marked as completed.",
+      appointment: toAppointmentResponse(completed),
+    });
+  } catch (error) {
+    console.error("Complete appointment error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to complete appointment.",
+    });
+  }
+};
+
 // Get logged-in doctor's earnings and analytics
 export const getOperatorAnalyticsData = async (req, res) => {
   try {

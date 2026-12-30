@@ -73,11 +73,13 @@ export const createDepartment = async (department) => {
     updatedAt: new Date(),
   });
 };
+const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
 export const findDepartmentByIdByName = async (name) => {
   const db = getDB();
 
   return db.collection(collectionName).findOne({
-    name: { $regex: `^${name}$`, $options: "i" },
+    name: { $regex: `^${escapeRegex(name)}$`, $options: "i" },
   });
 };
 export const updateDepartment = async (id, updates) => {
@@ -106,7 +108,7 @@ export const findDepartmentByName = async (name, excludeId = null) => {
   const db = getDB();
 
   const query = {
-    name: { $regex: `^${name}$`, $options: "i" },
+    name: { $regex: `^${escapeRegex(name)}$`, $options: "i" },
   };
 
   if (excludeId) {
@@ -120,7 +122,7 @@ export const countDoctorsBySpecialization = async (name) => {
 
   return db.collection("doctors").countDocuments({
     specialization: {
-      $regex: `^${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`,
+      $regex: `^${escapeRegex(name)}$`,
       $options: "i",
     },
   });

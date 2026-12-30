@@ -12,10 +12,11 @@ import {
   getOperatorAnalyticsData,
   getAllAppointmentsForAdmin,
   getAllPaymentsForAdmin,
+  markAppointmentCompleted,
 } from "./appointment.controller.js";
 
 const router = express.Router();
-console.log("PAYMENT HISTORY ROUTE FILE LOADED");
+
 // Patient booking
 router.post("/", verifyToken, verifyRole("User"), createPatientAppointment);
 
@@ -55,12 +56,16 @@ router.get(
   getMyPaymentHistory,
 );
 
-console.log(
-  "REGISTERED APPOINTMENT ROUTES:",
-  router.stack.map((layer) => layer.route?.path).filter(Boolean),
-);
 // Get logged-in doctor's patients
 router.get("/my-patients", verifyToken, verifyRole("Operator"), getMyPatients);
+
+// Operator: mark a confirmed appointment as completed
+router.patch(
+  "/:id/complete",
+  verifyToken,
+  verifyRole("Operator"),
+  markAppointmentCompleted,
+);
 // Get logged-in doctor's earnings and analytics
 router.get(
   "/analytics/operator",

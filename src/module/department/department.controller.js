@@ -230,7 +230,6 @@ export const removeDepartment = async (req, res) => {
       });
     }
 
-    const result = await deleteDepartment(id);
     const doctorCount = await countDoctorsBySpecialization(department.name);
 
     if (doctorCount > 0) {
@@ -240,6 +239,9 @@ export const removeDepartment = async (req, res) => {
           "Cannot delete this department because doctors are assigned to it.",
       });
     }
+
+    const result = await deleteDepartment(id);
+
     if (!result.deletedCount) {
       return res.status(404).json({
         success: false,

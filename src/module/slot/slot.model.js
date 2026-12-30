@@ -84,10 +84,12 @@ export const findOverlappingSlot = async ({
 
   if (!doctorObjectId) return null;
 
+  // Any active slot blocks the same time range — including slots that are
+  // currently reserved or booked. Only explicitly cancelled slots are ignored.
   const query = {
     doctorId: doctorObjectId,
     date,
-    status: "available",
+    status: { $ne: "cancelled" },
     startTime: { $lt: endTime },
     endTime: { $gt: startTime },
   };

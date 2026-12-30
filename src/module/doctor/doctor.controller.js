@@ -3,7 +3,6 @@ import {
   findDoctorById,
   findDoctorByUserId,
   findDoctorsByStatus,
-  findApprovedDoctors,
   findApprovedDoctorsWithFilters,
   updateDoctorStatus,
   updateDoctorProfileByUserId,

@@ -21,8 +21,10 @@ router.patch("/:id", verifyToken, verifyRole("Operator"), updateDoctorSlot);
 
 // DELETE /api/slots/:id - Operator only
 router.delete("/:id", verifyToken, verifyRole("Operator"), deleteDoctorSlot);
-export default router;
+
 // GET /api/slots/doctor/:doctorId - Public
 router.get("/doctor/:doctorId", getDoctorAvailableSlots);
 // GET /api/slots/:id - Public
 router.get("/:id", getSlotById);
+
+export default router;

@@ -1,8 +1,6 @@
 
 import { ObjectId } from "mongodb";
 import { getDB } from "../../config/db.js";
-import { findDoctorByUserId } from "../doctor/doctor.model.js";
-import { findUsersByIds } from "../user/user.model.js";
 
 const collectionName = "appointments";
 
@@ -150,6 +148,35 @@ export const findPaidAppointmentsByPatientId = async (patientId) => {
     .sort({ paidAt: -1 })
     .toArray();
 };
+// Atomically mark a confirmed appointment as completed for its doctor.
+export const completeConfirmedAppointment = async ({
+  appointmentId,
+  doctorId,
+}) => {
+  const db = getDB();
+
+  const _id = toObjectId(appointmentId);
+  const doctorObjectId = toObjectId(doctorId);
+
+  if (!_id || !doctorObjectId) return null;
+
+  return await db.collection(collectionName).findOneAndUpdate(
+    {
+      _id,
+      doctorId: doctorObjectId,
+      status: "Confirmed",
+    },
+    {
+      $set: {
+        status: "Completed",
+        completedAt: new Date(),
+        updatedAt: new Date(),
+      },
+    },
+    { returnDocument: "after" },
+  );
+};
+
 // Find appointments by doctor
 export const findAppointmentsByDoctorId = async (doctorId) => {
   const db = getDB();
@@ -162,7 +189,7 @@ export const findAppointmentsByDoctorId = async (doctorId) => {
     .collection(collectionName)
     .find({
       doctorId: _id,
-      status: "Confirmed",
+      status: { $in: ["Confirmed", "Completed"] },
     })
     .sort({ date: 1, startTime: 1 })
     .toArray();
@@ -184,7 +211,7 @@ export const getOperatorAnalytics = async (doctorId) => {
     {
       $match: {
         doctorId: _id,
-        status: "Confirmed",
+        status: { $in: ["Confirmed", "Completed"] },
       },
     },
     {
@@ -194,12 +221,16 @@ export const getOperatorAnalytics = async (doctorId) => {
             $group: {
               _id: null,
               totalAppointments: { $sum: 1 },
+              completedAppointments: {
+                $sum: { $cond: [{ $eq: ["$status", "Completed"] }, 1, 0] },
+              },
             },
           },
           {
             $project: {
               _id: 0,
               totalAppointments: 1,
+              completedAppointments: 1,
             },
           },
         ],
@@ -210,18 +241,11 @@ export const getOperatorAnalytics = async (doctorId) => {
             },
           },
           {
-            $lookup: {
-              from: "slots",
-              localField: "slotId",
-              foreignField: "_id",
-              as: "slot",
-            },
-          },
-          { $unwind: "$slot" },
-          {
             $group: {
               _id: null,
-              totalRevenue: { $sum: "$slot.fee" },
+              totalRevenue: {
+                $sum: { $ifNull: ["$paidAmount", "$fee"] },
+              },
             },
           },
           {
@@ -259,6 +283,7 @@ export const getOperatorAnalytics = async (doctorId) => {
 
   return {
     totalAppointments: analytics.summary?.[0]?.totalAppointments || 0,
+    completedAppointments: analytics.summary?.[0]?.completedAppointments || 0,
     totalRevenue: analytics.revenue?.[0]?.totalRevenue || 0,
     monthlyAppointments: analytics.monthlyAppointments || [],
   };
